@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import Image from "next/image";
+import { GoogleSheetsSettingsTab } from "@/components/admin/GoogleSheetsSettingsTab";
 
 const settingsSchema = z.object({
   hero_image: z.string().optional(),
@@ -448,11 +449,12 @@ export default function PengaturanPage() {
       </div>
 
       <Tabs defaultValue="toko" className="w-full">
-        <TabsList className="grid grid-cols-4 w-full max-w-xl mb-6">
-          <TabsTrigger value="toko">Toko & Kontak</TabsTrigger>
-          <TabsTrigger value="konten">Teks & Gambar</TabsTrigger>
+        <TabsList className="grid grid-cols-2 sm:grid-cols-5 w-full max-w-3xl mb-6 h-auto">
+          <TabsTrigger value="toko">Toko &amp; Kontak</TabsTrigger>
+          <TabsTrigger value="konten">Teks &amp; Gambar</TabsTrigger>
           <TabsTrigger value="testimoni">Testimoni ({testimonials.length})</TabsTrigger>
           <TabsTrigger value="faq">FAQ ({faqs.length})</TabsTrigger>
+          <TabsTrigger value="sheets">Google Sheets</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: TOKO & KONTAK */}
@@ -1133,6 +1135,11 @@ export default function PengaturanPage() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* TAB 5: GOOGLE SHEETS */}
+        <TabsContent value="sheets">
+          <GoogleSheetsSettingsTab />
         </TabsContent>
 
       </Tabs>
