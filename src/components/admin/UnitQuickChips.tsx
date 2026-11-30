@@ -37,12 +37,14 @@ function QuickPickField({
   onChange,
   presets,
   placeholder,
+  maxLength,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   presets: string[];
   placeholder?: string;
+  maxLength?: number;
 }) {
   return (
     <div className="space-y-1.5">
@@ -67,6 +69,7 @@ function QuickPickField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder || label}
+        maxLength={maxLength}
         className="h-8 text-xs"
       />
     </div>
@@ -114,7 +117,8 @@ export function UnitQuickChips({
           value={unit.cosmetic_grade}
           onChange={(v) => set("cosmetic_grade", v)}
           presets={GRADE_PRESETS}
-          placeholder="cth: Like New"
+          placeholder="Pilih atau ketik kondisi bebas (maks 40 karakter)"
+          maxLength={40}
         />
         <QuickPickField
           label="Kelengkapan"

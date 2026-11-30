@@ -23,7 +23,7 @@ interface ImeiFieldLookupProps {
 
 export const STORAGE_PRESETS = ["64GB", "128GB", "256GB", "512GB", "1TB"];
 export const COLOR_PRESETS = ["Black", "White", "Natural Titanium", "Silver", "Blue", "Pink", "Gold"];
-export const GRADE_PRESETS = ["Segel Baru", "Like New", "Grade A", "Grade B"];
+export const GRADE_PRESETS = ["Segel Baru", "Open Box", "Like New", "Grade A", "Grade B"];
 export const COMPLETENESS_PRESETS = ["Fullset Box", "Unit + Kabel", "Batangan (Unit Only)"];
 export const REGION_PRESETS = ["TW/A", "LL/A", "J/A", "ID/A", "ZP/A"];
 export const ICLOUD_PRESETS = ["Clean", "Unknown", "Locked"];

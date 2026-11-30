@@ -181,6 +181,8 @@ export interface Customer {
   phone: string | null;
   whatsapp: string | null;
   id_number: string | null;
+  photo_path?: string | null;
+  photo_url?: string | null;
   address: string | null;
   notes: string | null;
   sales_count?: number;
