@@ -85,6 +85,9 @@ export function GoogleSheetsSettingsTab() {
 
   const spreadsheetValue = spreadsheetDraft ?? status?.spreadsheet_id ?? "";
   const autoSyncValue = autoSyncDraft ?? status?.auto_sync ?? false;
+  const currentApiUrl = process.env.NEXT_PUBLIC_API_URL || API_BASE_URL;
+  const isLocalApi =
+    currentApiUrl.includes("localhost") || currentApiUrl.includes("127.0.0.1");
 
   const saveConfig = async () => {
     await run(
@@ -238,6 +241,18 @@ export function GoogleSheetsSettingsTab() {
         </CardHeader>
 
         <CardContent className="space-y-6">
+          {isLocalApi && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div>
+                <p className="font-semibold">Anda sedang mengakses dari mode Lokal (`localhost`)</p>
+                <p className="mt-0.5 opacity-90">
+                  Server Google Sheets tidak bisa mengunduh gambar `=IMAGE(...)` dari alamat `localhost` di laptop. Jalankan tombol <strong>Sync Google Sheets</strong> dari domain HTTPS live Anda agar gambar langsung tampil di sel, atau gunakan tombol <strong>Download Excel (.xlsx + Foto)</strong> yang menyematkan gambar fisik secara offline.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* 1. Service Account JSON */}
           <div className="space-y-2 rounded-xl border p-4 bg-muted/20">
             <div className="flex flex-wrap items-center justify-between gap-2">
