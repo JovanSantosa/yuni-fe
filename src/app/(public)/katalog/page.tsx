@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Metadata } from "next";
 import { constructMetadata } from "@/lib/seo";
 import KatalogClient from "./client-page";
@@ -10,5 +11,9 @@ export const metadata: Metadata = constructMetadata({
 });
 
 export default function KatalogPage() {
-  return <KatalogClient />;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[var(--bg-page)]" />}>
+      <KatalogClient />
+    </Suspense>
+  );
 }

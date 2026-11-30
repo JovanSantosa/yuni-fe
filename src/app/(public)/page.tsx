@@ -489,7 +489,7 @@ export default function Home() {
               testimonials.map((item) => (
                 <div key={item.id} className="w-full p-5 lg:p-8 border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--card-bg)] flex flex-col justify-between transition-all hover:-translate-y-1 hover:border-[var(--border-red)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.08)]">
                   <p className="text-[15px] text-[var(--body-text)] leading-[1.7] mb-6 italic font-light whitespace-normal break-words">
-                    "{item.quote}"
+                    &ldquo;{item.quote}&rdquo;
                   </p>
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-full overflow-hidden bg-[var(--red-soft)] text-[var(--red)] flex items-center justify-center shrink-0 border-2 border-[var(--border)] shadow-[0_2px_8px_rgba(0,0,0,0.08)] relative">

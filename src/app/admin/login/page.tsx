@@ -1,13 +1,12 @@
 // @ts-nocheck
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { fetchApi } from "@/lib/api";
 import { setToken } from "@/lib/auth";
+import { useActionLock } from "@/hooks/useActionLock";
 import {
   Form,
   FormControl,
@@ -21,6 +20,7 @@ import { toast } from "sonner";
 import { Loader2, ShoppingBag, ArrowLeft, ShieldCheck, Lock } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { ThemeToggle } from "@/components/shared/ThemeToggle";
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Email tidak valid." }),
@@ -28,8 +28,8 @@ const loginSchema = z.object({
 });
 
 export default function LoginPage() {
-  const router = useRouter();
-  const [isLoading, setIsLoading] = useState(false);
+  const { run, isLocked } = useActionLock();
+  const isLoading = isLocked("login");
 
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -40,27 +40,30 @@ export default function LoginPage() {
   });
 
   async function onSubmit(values: z.infer<typeof loginSchema>) {
-    setIsLoading(true);
-    try {
-      const response = await fetchApi("/login", {
-        method: "POST",
-        body: JSON.stringify(values),
-      });
+    await run(
+      async () => {
+        try {
+          const response = await fetchApi("/login", {
+            method: "POST",
+            body: JSON.stringify(values),
+          });
 
-      setToken(response.token);
-      toast.success("Login berhasil", {
-        description: `Selamat datang, ${response.user.name}!`,
-      });
-      
-      // Navigate to dashboard
-      window.location.href = "/admin/dashboard";
-    } catch (error: any) {
-      toast.error("Gagal Login", {
-        description: error.message || "Email atau password salah.",
-      });
-    } finally {
-      setIsLoading(false);
-    }
+          setToken(response.token);
+          toast.success("Login berhasil", {
+            description: `Selamat datang, ${response.user.name}!`,
+          });
+
+          // Navigate to dashboard while keeping submit locked
+          window.location.href = "/admin/dashboard";
+        } catch (error: any) {
+          toast.error("Gagal Login", {
+            description: error.message || "Email atau password salah.",
+          });
+          throw error;
+        }
+      },
+      { key: "login", keepLockedOnSuccess: true }
+    ).catch(() => {});
   }
 
   return (
@@ -68,7 +71,7 @@ export default function LoginPage() {
       
       {/* Left Pane - Form Card */}
       <div className="flex flex-col justify-between p-6 sm:p-10 lg:p-16">
-        <div>
+        <div className="flex items-center justify-between">
           <Link 
             href="/" 
             className="inline-flex items-center gap-2 text-xs font-medium text-[var(--body-text)] hover:text-[var(--red)] transition-colors"
@@ -76,6 +79,7 @@ export default function LoginPage() {
             <ArrowLeft className="w-4 h-4" />
             <span>Kembali ke Website</span>
           </Link>
+          <ThemeToggle />
         </div>
 
         <div className="w-full max-w-md mx-auto my-12 space-y-8">

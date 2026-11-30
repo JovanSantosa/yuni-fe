@@ -6,6 +6,8 @@ import { useLanguage } from "@/context/LanguageContext";
 interface UseProductsParams {
   page?: number;
   category?: string;
+  brand?: string;
+  series?: string;
   search?: string;
   condition?: string;
   branch?: string;

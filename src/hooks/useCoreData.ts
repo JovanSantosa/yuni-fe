@@ -2,7 +2,7 @@
 
 import useSWR from "swr";
 import { swrFetcher } from "@/lib/api";
-import { Category, Banner } from "@/types/api";
+import { Category, Banner, Brand, DeviceSeries } from "@/types/api";
 import { useLanguage } from "@/context/LanguageContext";
 
 export interface Testimonial {
@@ -108,5 +108,26 @@ export function useFaqs() {
     isLoading,
     isError: error,
     mutate,
+  };
+}
+
+export function useCatalogFilters(category?: string, brand?: string) {
+  const query = new URLSearchParams();
+  if (category && category !== "all") query.append("category", category);
+  if (brand && brand !== "all") query.append("brand", brand);
+  const qs = query.toString();
+
+  const { data, error, isLoading } = useSWR<{
+    categories: Category[];
+    brands: Brand[];
+    series: DeviceSeries[];
+  }>(qs ? `/catalog-filters?${qs}` : "/catalog-filters", swrFetcher);
+
+  return {
+    categories: data?.categories || [],
+    brands: data?.brands || [],
+    series: data?.series || [],
+    isLoading,
+    isError: error,
   };
 }

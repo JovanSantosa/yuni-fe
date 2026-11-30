@@ -18,6 +18,18 @@
   
   --color-muted: var(--light-gray);
   --color-muted-foreground: var(--body-text);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
   
   --color-border: var(--border);
   --color-input: var(--border);
@@ -45,12 +57,22 @@
   --orange: #F97316;
   
   /* Light Mode Palette */
+  --background: #FFFFFF;
   --black: #111111;
   --white: #FFFFFF;
   --off-white: #FAFAF8;
   --light-gray: #F5F5F3;
   --bg-page: linear-gradient(180deg, #FFFFFF 0%, #FAFAF8 100%);
   --header-bg: linear-gradient(180deg, #FFFFFF 0%, #FAFAFA 100%);
+  --accent: #F5F5F3;
+  --accent-foreground: #111111;
+  --destructive: #E33038;
+  --destructive-foreground: #FFFFFF;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #111111;
+  --sidebar-accent: #F5F5F3;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: rgba(17, 17, 17, 0.12);
   
   /* Surfaces */
   --card-bg: #FFFFFF;
@@ -88,12 +110,22 @@
 }
 
 .dark {
+  --background: #0E1015;
   --black: #FFFFFF;
   --white: #14161B;
   --off-white: #0E1015;
   --light-gray: #1C2029;
   --bg-page: linear-gradient(180deg, #0E1015 0%, #151821 100%);
   --header-bg: linear-gradient(180deg, #0E1015 0%, #13161F 100%);
+  --accent: #222733;
+  --accent-foreground: #FFFFFF;
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  --sidebar: #14171F;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-accent: #222733;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: rgba(255, 255, 255, 0.12);
   
   --card-bg: #181C25;
   --card-media-bg: #12141A;
@@ -228,5 +260,20 @@
   
   .glassmorphism {
     @apply bg-white/70 backdrop-blur-xl border border-white/20 dark:bg-black/40 dark:border-white/10;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #09090b !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

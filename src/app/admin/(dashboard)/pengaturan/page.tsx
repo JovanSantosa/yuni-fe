@@ -8,6 +8,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { swrFetcher, fetchApi } from "@/lib/api";
 import { toast } from "sonner";
+import { useActionLock } from "@/hooks/useActionLock";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Loader2, Save, MessageSquareQuote, HelpCircle, Plus, Trash2, Edit2, Upload, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,13 +52,26 @@ const settingsSchema = z.object({
   stat_branches: z.string().optional(),
   low_stock_threshold: z.coerce.number().min(1),
   idr_exchange_rate: z.coerce.number().min(0),
+  default_warranty_days: z.coerce.number().min(0).default(30),
+  imei_api_provider: z.string().optional(),
+  imei_api_key: z.string().optional(),
 });
 
 type SettingsFormValues = z.infer<typeof settingsSchema>;
 
 export default function PengaturanPage() {
-  const [isSaving, setIsSaving] = useState(false);
-  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const { run, isLocked } = useActionLock();
+  const isSaving = isLocked("save-settings");
+  const isSavingTesti = isLocked("save-testi");
+  const isSavingFaq = isLocked("save-faq");
+  const uploadingKey =
+    isLocked("upload-hero_image")
+      ? "hero_image"
+      : isLocked("upload-about_image")
+      ? "about_image"
+      : isLocked("upload-cta_image")
+      ? "cta_image"
+      : null;
   const [contentLang, setContentLang] = useState<"id" | "zh-TW" | "en">("id");
 
   // Multi-language text state for Hero and About
@@ -108,6 +123,9 @@ export default function PengaturanPage() {
       stat_branches: "",
       low_stock_threshold: 3,
       idr_exchange_rate: 500,
+      default_warranty_days: 30,
+      imei_api_provider: "none",
+      imei_api_key: "",
     },
   });
 
@@ -131,6 +149,9 @@ export default function PengaturanPage() {
         stat_branches: data.stat_branches || "2",
         low_stock_threshold: Number(data.low_stock_threshold) || 3,
         idr_exchange_rate: Number(data.idr_exchange_rate) || 500,
+        default_warranty_days: Number(data.default_warranty_days ?? 30),
+        imei_api_provider: data.imei_api_provider || "none",
+        imei_api_key: data.imei_api_key || "",
       });
 
       // Parse translatable values
@@ -159,52 +180,56 @@ export default function PengaturanPage() {
   }, [data, form]);
 
   async function onSubmit(values: SettingsFormValues) {
-    setIsSaving(true);
-    try {
-      const payload = {
-        ...values,
-        hero_title: transValues.hero_title,
-        hero_subtitle: transValues.hero_subtitle,
-        about_text: transValues.about_text,
-        whatsapp_hero_message: transValues.whatsapp_hero_message,
-      };
+    await run(
+      async () => {
+        try {
+          const payload = {
+            ...values,
+            hero_title: transValues.hero_title,
+            hero_subtitle: transValues.hero_subtitle,
+            about_text: transValues.about_text,
+            whatsapp_hero_message: transValues.whatsapp_hero_message,
+          };
 
-      await fetchApi("/admin/settings", {
-        method: "PUT",
-        requireAuth: true,
-        body: JSON.stringify(payload),
-      });
-      toast.success("Pengaturan berhasil disimpan.");
-      mutateSettings();
-    } catch (error: any) {
-      toast.error("Gagal menyimpan", { description: error.message });
-    } finally {
-      setIsSaving(false);
-    }
+          await fetchApi("/admin/settings", {
+            method: "PUT",
+            requireAuth: true,
+            body: JSON.stringify(payload),
+          });
+          toast.success("Pengaturan berhasil disimpan.");
+          await mutateSettings();
+        } catch (error: any) {
+          toast.error("Gagal menyimpan", { description: error.message });
+        }
+      },
+      { key: "save-settings" }
+    );
   }
 
   // Handle direct image file upload to Backend
   const handleUploadImage = async (key: string, file: File) => {
-    setUploadingKey(key);
-    try {
-      const formData = new FormData();
-      formData.append("key", key);
-      formData.append("image", file);
+    await run(
+      async () => {
+        try {
+          const formData = new FormData();
+          formData.append("key", key);
+          formData.append("image", file);
 
-      const res = await fetchApi("/admin/settings/upload-image", {
-        method: "POST",
-        requireAuth: true,
-        body: formData,
-      });
+          const res = await fetchApi("/admin/settings/upload-image", {
+            method: "POST",
+            requireAuth: true,
+            body: formData,
+          });
 
-      toast.success("Gambar berhasil diupload");
-      form.setValue(key, res.url);
-      mutateSettings();
-    } catch (err: any) {
-      toast.error("Gagal upload gambar", { description: err.message });
-    } finally {
-      setUploadingKey(null);
-    }
+          toast.success("Gambar berhasil diupload");
+          form.setValue(key, res.url);
+          await mutateSettings();
+        } catch (err: any) {
+          toast.error("Gagal upload gambar", { description: err.message });
+        }
+      },
+      { key: `upload-${key}` }
+    );
   };
 
   // --- Testimonials Modal & Actions ---
@@ -236,41 +261,51 @@ export default function PengaturanPage() {
 
   const handleSaveTestimonial = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      if (editingTestId) {
-        await fetchApi(`/admin/testimonials/${editingTestId}`, {
-          method: "PUT",
-          requireAuth: true,
-          body: JSON.stringify(testForm),
-        });
-        toast.success("Testimoni diperbarui");
-      } else {
-        await fetchApi("/admin/testimonials", {
-          method: "POST",
-          requireAuth: true,
-          body: JSON.stringify(testForm),
-        });
-        toast.success("Testimoni ditambahkan");
-      }
-      mutateTestimonials();
-      setTestModalOpen(false);
-    } catch (err: any) {
-      toast.error("Gagal menyimpan testimoni", { description: err.message });
-    }
+    await run(
+      async () => {
+        try {
+          if (editingTestId) {
+            await fetchApi(`/admin/testimonials/${editingTestId}`, {
+              method: "PUT",
+              requireAuth: true,
+              body: JSON.stringify(testForm),
+            });
+            toast.success("Testimoni diperbarui");
+          } else {
+            await fetchApi("/admin/testimonials", {
+              method: "POST",
+              requireAuth: true,
+              body: JSON.stringify(testForm),
+            });
+            toast.success("Testimoni ditambahkan");
+          }
+          setTestModalOpen(false);
+          await mutateTestimonials();
+        } catch (err: any) {
+          toast.error("Gagal menyimpan testimoni", { description: err.message });
+        }
+      },
+      { key: "save-testi" }
+    );
   };
 
   const handleDeleteTestimonial = async (id: number) => {
     if (!confirm("Hapus testimoni ini?")) return;
-    try {
-      await fetchApi(`/admin/testimonials/${id}`, {
-        method: "DELETE",
-        requireAuth: true,
-      });
-      toast.success("Testimoni dihapus");
-      mutateTestimonials();
-    } catch (err: any) {
-      toast.error("Gagal menghapus", { description: err.message });
-    }
+    await run(
+      async () => {
+        try {
+          await fetchApi(`/admin/testimonials/${id}`, {
+            method: "DELETE",
+            requireAuth: true,
+          });
+          toast.success("Testimoni dihapus");
+          await mutateTestimonials();
+        } catch (err: any) {
+          toast.error("Gagal menghapus", { description: err.message });
+        }
+      },
+      { key: `del-testi-${id}` }
+    );
   };
 
   // --- FAQ Modal & Actions ---
@@ -342,41 +377,51 @@ export default function PengaturanPage() {
       toast.error("Pertanyaan Bahasa Indonesia wajib diisi sebagai default.");
       return;
     }
-    try {
-      if (editingFaqId) {
-        await fetchApi(`/admin/faqs/${editingFaqId}`, {
-          method: "PUT",
-          requireAuth: true,
-          body: JSON.stringify(faqForm),
-        });
-        toast.success("FAQ diperbarui");
-      } else {
-        await fetchApi("/admin/faqs", {
-          method: "POST",
-          requireAuth: true,
-          body: JSON.stringify(faqForm),
-        });
-        toast.success("FAQ ditambahkan");
-      }
-      mutateFaqs();
-      setFaqModalOpen(false);
-    } catch (err: any) {
-      toast.error("Gagal menyimpan FAQ", { description: err.message });
-    }
+    await run(
+      async () => {
+        try {
+          if (editingFaqId) {
+            await fetchApi(`/admin/faqs/${editingFaqId}`, {
+              method: "PUT",
+              requireAuth: true,
+              body: JSON.stringify(faqForm),
+            });
+            toast.success("FAQ diperbarui");
+          } else {
+            await fetchApi("/admin/faqs", {
+              method: "POST",
+              requireAuth: true,
+              body: JSON.stringify(faqForm),
+            });
+            toast.success("FAQ ditambahkan");
+          }
+          setFaqModalOpen(false);
+          await mutateFaqs();
+        } catch (err: any) {
+          toast.error("Gagal menyimpan FAQ", { description: err.message });
+        }
+      },
+      { key: "save-faq" }
+    );
   };
 
   const handleDeleteFaq = async (id: number) => {
     if (!confirm("Hapus FAQ ini?")) return;
-    try {
-      await fetchApi(`/admin/faqs/${id}`, {
-        method: "DELETE",
-        requireAuth: true,
-      });
-      toast.success("FAQ dihapus");
-      mutateFaqs();
-    } catch (err: any) {
-      toast.error("Gagal menghapus", { description: err.message });
-    }
+    await run(
+      async () => {
+        try {
+          await fetchApi(`/admin/faqs/${id}`, {
+            method: "DELETE",
+            requireAuth: true,
+          });
+          toast.success("FAQ dihapus");
+          await mutateFaqs();
+        } catch (err: any) {
+          toast.error("Gagal menghapus", { description: err.message });
+        }
+      },
+      { key: `del-faq-${id}` }
+    );
   };
 
   if (isLoading) {
@@ -586,11 +631,66 @@ export default function PengaturanPage() {
                         <FormControl>
                           <Input type="number" {...field} />
                         </FormControl>
-                        <FormDescription>Jika sisa unit di bawah angka ini, badge 'Stok Menipis' akan tampil.</FormDescription>
+                        <FormDescription>Jika sisa unit di bawah angka ini, badge &apos;Stok Menipis&apos; akan tampil.</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name="default_warranty_days"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Default Garansi Toko (Hari)</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...field} />
+                        </FormControl>
+                        <FormDescription>Masa garansi standar yang otomatis tercantum saat checkout POS.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="space-y-4 sm:col-span-2 pt-3 border-t">
+                    <div>
+                      <h4 className="text-sm font-semibold">Integrasi Opsional External IMEI API (Hybrid Lookup)</h4>
+                      <p className="text-xs text-muted-foreground">Database TAC lokal gratis sudah aktif otomatis. Isi bagian ini hanya jika ingin menarik Storage/Warna/FMI iCloud otomatis dari layanan berbayar.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FormField
+                        control={form.control}
+                        name="imei_api_provider"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Provider External API</FormLabel>
+                            <FormControl>
+                              <SearchableSelect
+                                value={field.value || "none"}
+                                searchable={false}
+                                onValueChange={field.onChange}
+                                options={[
+                                  { value: "none", label: "Tidak Aktif (Gunakan TAC Lokal Gratis)" },
+                                  { value: "imeicheck", label: "IMEICheck.com API" },
+                                  { value: "sickw", label: "SickW API" },
+                                ]}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="imei_api_key"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>API Key External (Opsional)</FormLabel>
+                            <FormControl>
+                              <Input type="password" placeholder="Masukkan API key..." {...field} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
 
@@ -632,15 +732,17 @@ export default function PengaturanPage() {
                       </div>
                     </div>
                     <div>
-                      <label className="btn-secondary w-full cursor-pointer !py-2 !text-xs flex items-center justify-center gap-1.5">
+                      <label className={`btn-secondary w-full !py-2 !text-xs flex items-center justify-center gap-1.5 ${uploadingKey === "hero_image" ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                         {uploadingKey === "hero_image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                         <span>Ganti Gambar Hero</span>
                         <input 
                           type="file" 
                           accept="image/*" 
+                          disabled={uploadingKey === "hero_image"}
                           className="hidden" 
                           onChange={(e) => {
                             if (e.target.files?.[0]) handleUploadImage("hero_image", e.target.files[0]);
+                            e.target.value = "";
                           }} 
                         />
                       </label>
@@ -661,15 +763,17 @@ export default function PengaturanPage() {
                       </div>
                     </div>
                     <div>
-                      <label className="btn-secondary w-full cursor-pointer !py-2 !text-xs flex items-center justify-center gap-1.5">
+                      <label className={`btn-secondary w-full !py-2 !text-xs flex items-center justify-center gap-1.5 ${uploadingKey === "about_image" ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                         {uploadingKey === "about_image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                         <span>Ganti Gambar Tentang</span>
                         <input 
                           type="file" 
                           accept="image/*" 
+                          disabled={uploadingKey === "about_image"}
                           className="hidden" 
                           onChange={(e) => {
                             if (e.target.files?.[0]) handleUploadImage("about_image", e.target.files[0]);
+                            e.target.value = "";
                           }} 
                         />
                       </label>
@@ -690,15 +794,17 @@ export default function PengaturanPage() {
                       </div>
                     </div>
                     <div>
-                      <label className="btn-secondary w-full cursor-pointer !py-2 !text-xs flex items-center justify-center gap-1.5">
+                      <label className={`btn-secondary w-full !py-2 !text-xs flex items-center justify-center gap-1.5 ${uploadingKey === "cta_image" ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                         {uploadingKey === "cta_image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                         <span>Ganti Background CTA</span>
                         <input 
                           type="file" 
                           accept="image/*" 
+                          disabled={uploadingKey === "cta_image"}
                           className="hidden" 
                           onChange={(e) => {
                             if (e.target.files?.[0]) handleUploadImage("cta_image", e.target.files[0]);
+                            e.target.value = "";
                           }} 
                         />
                       </label>
@@ -945,7 +1051,7 @@ export default function PengaturanPage() {
                   {testimonials.map((t) => (
                     <div key={t.id} className="p-5 border rounded-xl bg-card flex flex-col justify-between space-y-4">
                       <p className="text-xs text-muted-foreground italic leading-relaxed">
-                        "{t.quote}"
+                        &ldquo;{t.quote}&rdquo;
                       </p>
                       <div className="flex items-center justify-between pt-3 border-t">
                         <div>
@@ -956,8 +1062,14 @@ export default function PengaturanPage() {
                           <Button variant="ghost" size="icon" onClick={() => openEditTestimonial(t)} className="h-8 w-8">
                             <Edit2 className="w-3.5 h-3.5" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleDeleteTestimonial(t.id)} className="h-8 w-8 text-destructive">
-                            <Trash2 className="w-3.5 h-3.5" />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={isLocked(`del-testi-${t.id}`)}
+                            onClick={() => handleDeleteTestimonial(t.id)}
+                            className="h-8 w-8 text-destructive"
+                          >
+                            {isLocked(`del-testi-${t.id}`) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                           </Button>
                         </div>
                       </div>
@@ -1005,8 +1117,14 @@ export default function PengaturanPage() {
                         <Button variant="ghost" size="icon" onClick={() => openEditFaq(f)} className="h-8 w-8">
                           <Edit2 className="w-3.5 h-3.5" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleDeleteFaq(f.id)} className="h-8 w-8 text-destructive">
-                          <Trash2 className="w-3.5 h-3.5" />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={isLocked(`del-faq-${f.id}`)}
+                          onClick={() => handleDeleteFaq(f.id)}
+                          className="h-8 w-8 text-destructive"
+                        >
+                          {isLocked(`del-faq-${f.id}`) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                         </Button>
                       </div>
                     </div>
@@ -1063,8 +1181,11 @@ export default function PengaturanPage() {
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => setTestModalOpen(false)}>Batal</Button>
-              <Button type="submit" className="btn-gradient-cta !text-xs">Simpan Testimoni</Button>
+              <Button type="button" variant="outline" disabled={isSavingTesti} onClick={() => setTestModalOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={isSavingTesti} className="btn-gradient-cta !text-xs">
+                {isSavingTesti && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                Simpan Testimoni
+              </Button>
             </div>
           </form>
         </DialogContent>
@@ -1147,8 +1268,11 @@ export default function PengaturanPage() {
             </p>
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => setFaqModalOpen(false)}>Batal</Button>
-              <Button type="submit" className="btn-gradient-cta !text-xs">Simpan FAQ</Button>
+              <Button type="button" variant="outline" disabled={isSavingFaq} onClick={() => setFaqModalOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={isSavingFaq} className="btn-gradient-cta !text-xs">
+                {isSavingFaq && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                Simpan FAQ
+              </Button>
             </div>
           </form>
         </DialogContent>

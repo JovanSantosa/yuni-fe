@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import useSWR from "swr";
 import { fetchApi } from "@/lib/api";
+import { useActionLock } from "@/hooks/useActionLock";
 import { toast } from "sonner";
 import { User, Mail, Shield, KeyRound, Loader2, CheckCircle2 } from "lucide-react";
 
@@ -16,19 +17,13 @@ export default function ProfilPage() {
     (url: string) => fetchApi(url, { requireAuth: true })
   );
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const name = userData?.user?.name || "Administrator";
+  const email = userData?.user?.email || "admin@yunicounter.com";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [isUpdating, setIsUpdating] = useState(false);
-
-  useEffect(() => {
-    if (userData?.user) {
-      setName(userData.user.name || "Administrator");
-      setEmail(userData.user.email || "admin@yunicounter.com");
-    }
-  }, [userData]);
+  const { run, isLocked } = useActionLock();
+  const isUpdating = isLocked("password");
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,26 +40,28 @@ export default function ProfilPage() {
       return;
     }
 
-    setIsUpdating(true);
-    try {
-      await fetchApi("/profile/password", {
-        method: "PUT",
-        requireAuth: true,
-        body: JSON.stringify({
-          current_password: currentPassword,
-          new_password: newPassword,
-        }),
-      });
-      toast.success("Password berhasil diperbarui!");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Gagal memperbarui password";
-      toast.error(message);
-    } finally {
-      setIsUpdating(false);
-    }
+    await run(
+      async () => {
+        try {
+          await fetchApi("/admin/profile/password", {
+            method: "PUT",
+            requireAuth: true,
+            body: JSON.stringify({
+              current_password: currentPassword,
+              new_password: newPassword,
+            }),
+          });
+          toast.success("Password berhasil diperbarui!");
+          setCurrentPassword("");
+          setNewPassword("");
+          setConfirmPassword("");
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : "Gagal memperbarui password";
+          toast.error(message);
+        }
+      },
+      { key: "password" }
+    );
   };
 
   if (isLoading) {

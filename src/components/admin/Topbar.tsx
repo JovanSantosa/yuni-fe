@@ -5,10 +5,12 @@ import Link from "next/link";
 import { fetchApi } from "@/lib/api";
 import { removeToken } from "@/lib/auth";
 import { useRouter } from "next/navigation";
+import { useActionLock } from "@/hooks/useActionLock";
 import { Button } from "@/components/ui/button";
 import { LogOut, User, Menu } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/admin/Sidebar";
+import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import {
   Sheet,
   SheetContent,
@@ -29,22 +31,28 @@ import {
 export function Topbar() {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { run, isLocked } = useActionLock();
 
   const handleLogout = async () => {
-    try {
-      await fetchApi("/logout", { method: "POST", requireAuth: true });
-    } catch (e) {
-      // Abaikan error jaringan saat logout, yang penting hapus token lokal
-    } finally {
-      removeToken();
-      toast.success("Berhasil Keluar");
-      router.push("/admin/login");
-      router.refresh();
-    }
+    await run(
+      async () => {
+        try {
+          await fetchApi("/logout", { method: "POST", requireAuth: true });
+        } catch {
+          // Abaikan error jaringan saat logout, yang penting hapus token lokal
+        } finally {
+          removeToken();
+          toast.success("Berhasil Keluar");
+          router.push("/admin/login");
+          router.refresh();
+        }
+      },
+      { key: "logout", keepLockedOnSuccess: true }
+    );
   };
 
   return (
-    <header className="h-16 border-b bg-background flex items-center justify-between px-4 md:px-6 sticky top-0 z-40">
+    <header className="h-16 border-b bg-background flex items-center justify-between px-4 md:px-6 sticky top-0 z-40 print:hidden">
       <div className="flex items-center gap-4">
         {/* Mobile Sidebar Sheet */}
         <div className="md:hidden">
@@ -67,7 +75,8 @@ export function Topbar() {
         </div>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
+        <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -101,9 +110,13 @@ export function Topbar() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={handleLogout} className="text-destructive cursor-pointer focus:bg-destructive/10 focus:text-destructive">
+              <DropdownMenuItem
+                onClick={handleLogout}
+                disabled={isLocked("logout")}
+                className="text-destructive cursor-pointer focus:bg-destructive/10 focus:text-destructive"
+              >
                 <LogOut className="mr-2 h-4 w-4" />
-                <span>Keluar</span>
+                <span>{isLocked("logout") ? "Keluar..." : "Keluar"}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

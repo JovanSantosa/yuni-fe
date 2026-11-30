@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useState } from "react";
 import Cookies from "js-cookie";
 import idMessages from "@/locales/id.json";
 import zhMessages from "@/locales/zh-TW.json";
@@ -30,27 +30,22 @@ const LanguageContext = createContext<LanguageContextType>({
   t: (path: string) => path,
 });
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("id");
+const getInitialLocale = (): Locale => {
+  if (typeof window === "undefined") return "id";
+  const saved = Cookies.get("yuni_locale") || localStorage.getItem("yuni_locale");
+  if (saved && (saved === "id" || saved === "zh-TW" || saved === "en" || saved === "vi" || saved === "th")) {
+    return saved as Locale;
+  }
+  const browserLang = typeof navigator !== "undefined" ? navigator.language.toLowerCase() : "";
+  if (browserLang.includes("zh") || browserLang.includes("tw")) return "zh-TW";
+  if (browserLang.includes("vi")) return "vi";
+  if (browserLang.includes("th")) return "th";
+  if (browserLang.includes("en")) return "en";
+  return "id";
+};
 
-  useEffect(() => {
-    // Detect saved locale or browser preference
-    const saved = Cookies.get("yuni_locale") || localStorage.getItem("yuni_locale");
-    if (saved && (saved === "id" || saved === "zh-TW" || saved === "en" || saved === "vi" || saved === "th")) {
-      setLocaleState(saved as Locale);
-    } else {
-      const browserLang = navigator.language.toLowerCase();
-      if (browserLang.includes("zh") || browserLang.includes("tw")) {
-        setLocaleState("zh-TW");
-      } else if (browserLang.includes("vi")) {
-        setLocaleState("vi");
-      } else if (browserLang.includes("th")) {
-        setLocaleState("th");
-      } else if (browserLang.includes("en")) {
-        setLocaleState("en");
-      }
-    }
-  }, []);
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>(getInitialLocale);
 
   const setLocale = (newLocale: Locale) => {
     setLocaleState(newLocale);

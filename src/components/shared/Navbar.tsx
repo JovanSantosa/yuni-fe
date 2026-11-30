@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ShoppingBag, Moon, Sun, X, LogIn, Globe, ChevronDown } from "lucide-react";
+import { Moon, Sun, X, LogIn, ChevronDown } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useLanguage, Locale } from "@/context/LanguageContext";
 import { useSettings } from "@/hooks/useCoreData";
 import { useSWRConfig } from "swr";
+
+const emptySubscribe = () => () => {};
 
 export function Navbar() {
   const pathname = usePathname();
@@ -17,15 +19,13 @@ export function Navbar() {
   const { settings } = useSettings();
   const { mutate } = useSWRConfig();
 
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("hero");
 
   useEffect(() => {
-    setMounted(true);
-
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 50);
 

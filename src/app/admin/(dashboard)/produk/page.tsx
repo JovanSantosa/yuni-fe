@@ -7,44 +7,47 @@ import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { swrFetcher, fetchApi } from "@/lib/api";
-import { Product, Category, PaginatedResponse } from "@/types/api";
+import { Brand, Category, DeviceSeries, PaginatedResponse, Product, ProductUnit } from "@/types/api";
 import { toast } from "sonner";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Edit2, Trash2, Loader2, ImagePlus, X, Filter } from "lucide-react";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Edit2, Trash2, Loader2, ImagePlus, Filter, Wrench, X } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-  Form, FormControl, FormDescription, FormField, FormItem,
-  FormLabel, FormMessage,
-} from "@/components/ui/form";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatTWD } from "@/components/shared/ProductCard";
+import Link from "next/link";
+import { ImeiFieldLookup } from "@/components/admin/ImeiFieldLookup";
+import { UnitQuickChips, UnitFormState } from "@/components/admin/UnitQuickChips";
+import { useActionLock } from "@/hooks/useActionLock";
+import { toLocalDateInput } from "@/lib/date";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
-// Schema for product details
 const productSchema = z.object({
   category_id: z.coerce.number().min(1, "Pilih kategori"),
+  brand_id: z.coerce.number().optional().nullable(),
+  device_series_id: z.coerce.number().optional().nullable(),
   name: z.string().min(1, "Nama wajib diisi"),
   description: z.string().optional(),
-  price: z.coerce.number().min(0, "Harga tidak boleh negatif"),
+  price: z.coerce.number().min(0),
+  cost_price: z.coerce.number().min(0).default(0),
   condition: z.enum(["new", "used"]),
-  stock: z.coerce.number().min(0),
+  is_serialized: z.boolean().default(true),
+  stock: z.coerce.number().min(0).default(0),
+  stock_room330: z.coerce.number().min(0).default(0),
+  stock_room281: z.coerce.number().min(0).default(0),
   branch: z.enum(["room330", "room281", "both"]),
   is_featured: z.boolean().default(false),
   is_active: z.boolean().default(true),
@@ -53,301 +56,676 @@ const productSchema = z.object({
   meta_description: z.string().optional(),
 });
 
+const emptyUnitState = (): UnitFormState => ({
+  imei_1: "",
+  imei_2: "",
+  serial_number: "",
+  storage: "",
+  color: "",
+  region_code: "TW/A",
+  condition: "used",
+  battery_health: "",
+  cosmetic_grade: "Like New",
+  completeness: "Fullset Box",
+  icloud_status: "Clean",
+  condition_notes: "",
+  cost_price: "0",
+  selling_price: "",
+  warranty_days: "30",
+});
+
 export default function ProdukPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  
-  // Data Fetching
+  const [activeTab, setActiveTab] = useState<"etalase" | "units">("etalase");
+  const [unitSearch, setUnitSearch] = useState("");
+  const [unitStatus, setUnitStatus] = useState("available");
+  const [unitBranch, setUnitBranch] = useState("all");
+  const [unitProductFilter, setUnitProductFilter] = useState("all");
+
   const { data: productsData, isLoading, mutate } = useSWR<PaginatedResponse<Product>>(
-    `/admin/products?page=${page}&per_page=10${search ? `&search=${search}` : ''}`,
+    `/admin/products?page=${page}&per_page=15${search ? `&search=${encodeURIComponent(search)}` : ""}`,
     swrFetcher
   );
-  const { data: categoriesResponse } = useSWR<{ data: Category[] }>(
-    "/admin/categories", 
+  const { data: allProductsRes, mutate: mutateAllProducts } = useSWR<PaginatedResponse<Product>>(
+    "/admin/products?per_page=100",
+    swrFetcher
+  );
+  const { data: categoriesRes } = useSWR<{ data: Category[] }>("/admin/categories", swrFetcher);
+  const { data: brandsRes } = useSWR<{ data: Brand[] }>("/admin/brands", swrFetcher);
+  const { data: seriesRes } = useSWR<{ data: DeviceSeries[] }>("/admin/device-series", swrFetcher);
+  const { data: accountsRes } = useSWR<{ data: any[] }>("/admin/accounts", swrFetcher);
+  const { data: unitsRes, isLoading: unitsLoading, mutate: mutateUnits } = useSWR<PaginatedResponse<ProductUnit>>(
+    `/admin/units?status=${unitStatus}&branch=${unitBranch}${unitProductFilter !== "all" ? `&product_id=${unitProductFilter}` : ""}${unitSearch ? `&search=${encodeURIComponent(unitSearch)}` : ""}`,
     swrFetcher
   );
 
-  const categories = categoriesResponse?.data;
+  const categories = categoriesRes?.data || [];
+  const brands = brandsRes?.data || [];
+  const seriesList = seriesRes?.data || [];
   const products = productsData?.data || [];
+  const allProducts = allProductsRes?.data || products;
+  const serializedProducts = allProducts.filter((p) => p.is_serialized !== false);
   const meta = productsData?.meta;
+  const units = unitsRes?.data || [];
+  const paymentAccounts = (accountsRes?.data || []).filter((a) => ["cash", "bank", "ewallet"].includes(a.subtype));
 
-  // Dialog States
+  // Edit Catalog Info Dialog & Unified Image Manager Dialog (Unit IMEI or Non-IMEI Accessory)
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [isImageOpen, setIsImageOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  
-  // Image Upload State
+  const [imageTarget, setImageTarget] = useState<{ type: "unit"; unit: ProductUnit } | { type: "product"; product: Product } | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const { run, isLocked } = useActionLock();
+  const isSavingProduct = isLocked("save-product");
+  const isSavingUnit = isLocked("save-unit");
+  const isSavingRepair = isLocked("submit-repair");
+  const isUploadingImages = isLocked("upload-images");
+  const isSaving = isSavingProduct || isSavingUnit || isSavingRepair || isUploadingImages;
 
-  const form = useForm<z.infer<typeof productSchema>>({
+  // Edit Existing Unit Dialog
+  const [unitDialogOpen, setUnitDialogOpen] = useState(false);
+  const [editingUnit, setEditingUnit] = useState<ProductUnit | null>(null);
+  const [unitProductId, setUnitProductId] = useState<number>(0);
+  const [unitBranchInput, setUnitBranchInput] = useState<"room330" | "room281">("room330");
+  const [unitForm, setUnitForm] = useState<UnitFormState>(emptyUnitState());
+
+  // Repair Dialog
+  const [repairDialogOpen, setRepairDialogOpen] = useState(false);
+  const [repairUnit, setRepairUnit] = useState<ProductUnit | null>(null);
+  const [repairCost, setRepairCost] = useState("");
+  const [repairDesc, setRepairDesc] = useState("");
+  const [repairDate, setRepairDate] = useState(() => toLocalDateInput());
+  const [repairAccountId, setRepairAccountId] = useState("");
+
+  const form = useForm({
     resolver: zodResolver(productSchema),
     defaultValues: {
-      category_id: 0,
-      name: "",
-      description: "",
-      price: 0,
-      condition: "new",
-      stock: 0,
-      branch: "both",
-      is_featured: false,
-      is_active: true,
-      wa_message_template: "",
-      meta_title: "",
-      meta_description: "",
+      category_id: 0, brand_id: null, device_series_id: null, name: "", description: "",
+      price: 0, cost_price: 0, condition: "used", is_serialized: true, stock: 0,
+      stock_room330: 0, stock_room281: 0, branch: "room330", is_featured: false, is_active: true,
+      wa_message_template: "", meta_title: "", meta_description: "",
     },
   });
 
-  const openAdd = () => {
-    setEditingProduct(null);
-    form.reset({
-      category_id: categories?.[0]?.id || 0,
-      name: "",
-      description: "",
-      price: 0,
-      condition: "new",
-      stock: 1,
-      branch: "both",
-      is_featured: false,
-      is_active: true,
-      wa_message_template: "",
-      meta_title: "",
-      meta_description: "",
-    });
-    setIsFormOpen(true);
-  };
+  const watchedBrandId = form.watch("brand_id");
+  const watchedIsSerialized = form.watch("is_serialized");
+  const filteredSeries = watchedBrandId ? seriesList.filter((s) => s.brand_id === Number(watchedBrandId)) : seriesList;
 
   const openEdit = (prod: Product) => {
     setEditingProduct(prod);
     form.reset({
-      category_id: prod.category?.id || 0,
-      name: prod.name,
-      description: prod.description || "",
-      price: Number(prod.price),
-      condition: prod.condition,
-      stock: prod.stock,
-      branch: prod.branch,
-      is_featured: prod.is_featured,
-      is_active: prod.is_active,
+      category_id: prod.category?.id || prod.category_id || 0,
+      brand_id: prod.brand?.id || prod.brand_id || null,
+      device_series_id: prod.device_series?.id || prod.device_series_id || null,
+      name: prod.name, description: prod.description || "",
+      price: Number(prod.price), cost_price: Number(prod.cost_price || 0),
+      condition: prod.condition, is_serialized: prod.is_serialized ?? true,
+      stock: prod.stock, stock_room330: prod.stock_room330 || 0, stock_room281: prod.stock_room281 || 0,
+      branch: prod.branch, is_featured: prod.is_featured, is_active: prod.is_active,
       wa_message_template: prod.wa_message_template || "",
-      meta_title: prod.meta_title || "",
-      meta_description: prod.meta_description || "",
+      meta_title: prod.meta_title || "", meta_description: prod.meta_description || "",
     });
     setIsFormOpen(true);
   };
 
-  const openImageManager = (prod: Product) => {
-    setEditingProduct(prod);
-    setSelectedFiles([]);
-    setIsImageOpen(true);
+  const onSubmitData = async (values: z.infer<typeof productSchema>) => {
+    if (!editingProduct) return;
+    await run(
+      async () => {
+        try {
+          const payload = {
+            ...values,
+            brand_id: values.brand_id || null,
+            device_series_id: values.device_series_id || null,
+            stock: values.is_serialized ? values.stock : (values.stock_room330 + values.stock_room281),
+          };
+          await fetchApi(`/admin/products/${editingProduct.id}`, {
+            method: "PUT",
+            requireAuth: true,
+            body: JSON.stringify(payload),
+          });
+          toast.success("Produk katalog diperbarui");
+          setIsFormOpen(false);
+          await Promise.all([mutate(), mutateAllProducts()]);
+        } catch (e: any) {
+          toast.error("Gagal menyimpan produk", { description: e.message });
+        }
+      },
+      { key: "save-product" }
+    );
   };
 
-  // --- Handlers ---
+  const handleDeleteProduct = async (id: number) => {
+    await run(
+      async () => {
+        try {
+          await fetchApi(`/admin/products/${id}`, { method: "DELETE", requireAuth: true });
+          toast.success("Produk beserta unit belum terjual berhasil dihapus");
+          if (unitProductFilter === String(id)) {
+            setUnitProductFilter("all");
+          }
+          await Promise.all([mutate(), mutateAllProducts(), mutateUnits()]);
+        } catch (e: any) {
+          toast.error("Gagal menghapus", { description: e.message });
+        }
+      },
+      { key: `del-prod-${id}` }
+    );
+  };
 
-  async function onSubmitData(values: z.infer<typeof productSchema>) {
-    setIsSaving(true);
-    try {
-      if (editingProduct) {
-        await fetchApi(`/admin/products/${editingProduct.id}`, {
-          method: "PUT",
-          requireAuth: true,
-          body: JSON.stringify(values),
-        });
-        toast.success("Data produk diperbarui.");
-      } else {
-        await fetchApi("/admin/products", {
-          method: "POST",
-          requireAuth: true,
-          body: JSON.stringify(values), // We don't upload images on creation to keep it simple, we do it after via Image Manager
-        });
-        toast.success("Produk ditambahkan. Silakan upload gambar.");
-      }
-      setIsFormOpen(false);
-      mutate();
-    } catch (error: any) {
-      toast.error("Gagal menyimpan", { description: error.message });
-    } finally {
-      setIsSaving(false);
-    }
-  }
+  const handleDeleteUnit = async (unitId: number) => {
+    await run(
+      async () => {
+        try {
+          await fetchApi(`/admin/units/${unitId}`, { method: "DELETE", requireAuth: true });
+          toast.success("Unit IMEI berhasil dihapus");
+          await Promise.all([mutateUnits(), mutate(), mutateAllProducts()]);
+        } catch (e: any) {
+          toast.error("Gagal menghapus unit", { description: e.message });
+        }
+      },
+      { key: `del-unit-${unitId}` }
+    );
+  };
 
-  async function handleDeleteProduct(id: number) {
-    try {
-      await fetchApi(`/admin/products/${id}`, { method: "DELETE", requireAuth: true });
-      toast.success("Produk dihapus.");
-      mutate();
-    } catch (error: any) {
-      toast.error("Gagal menghapus", { description: error.message });
-    }
-  }
+  const handleUploadImages = async () => {
+    if (!imageTarget || selectedFiles.length === 0) return;
+    await run(
+      async () => {
+        try {
+          const formData = new FormData();
+          selectedFiles.forEach((f) => formData.append("images[]", f));
+          const endpoint =
+            imageTarget.type === "unit"
+              ? `/admin/units/${imageTarget.unit.id}/images`
+              : `/admin/products/${imageTarget.product.id}/images`;
+          const res = await fetchApi(endpoint, { method: "POST", requireAuth: true, body: formData });
+          const created = res?.data || [];
+          toast.success("Foto berhasil diupload");
+          setSelectedFiles([]);
+          if (imageTarget.type === "unit") {
+            setImageTarget({
+              type: "unit",
+              unit: { ...imageTarget.unit, images: [...(imageTarget.unit.images || []), ...created] },
+            });
+          } else {
+            setImageTarget({
+              type: "product",
+              product: { ...imageTarget.product, images: [...(imageTarget.product.images || []), ...created] },
+            });
+          }
+          await Promise.all([mutateUnits(), mutate()]);
+        } catch (e: any) {
+          toast.error("Gagal upload", { description: e.message });
+        }
+      },
+      { key: "upload-images" }
+    );
+  };
 
-  async function handleUploadImages() {
-    if (!editingProduct || selectedFiles.length === 0) return;
-    
-    setIsSaving(true);
-    try {
-      const formData = new FormData();
-      selectedFiles.forEach((file) => {
-        formData.append("images[]", file);
-      });
+  const handleDeleteImage = async (imageId: number) => {
+    if (!imageTarget) return;
+    await run(
+      async () => {
+        try {
+          const endpoint =
+            imageTarget.type === "unit"
+              ? `/admin/units/${imageTarget.unit.id}/images/${imageId}`
+              : `/admin/products/${imageTarget.product.id}/images/${imageId}`;
+          await fetchApi(endpoint, { method: "DELETE", requireAuth: true });
+          toast.success("Foto dihapus");
+          if (imageTarget.type === "unit") {
+            setImageTarget({
+              type: "unit",
+              unit: {
+                ...imageTarget.unit,
+                images: (imageTarget.unit.images || []).filter((i) => i.id !== imageId),
+              },
+            });
+          } else {
+            setImageTarget({
+              type: "product",
+              product: {
+                ...imageTarget.product,
+                images: (imageTarget.product.images || []).filter((i) => i.id !== imageId),
+              },
+            });
+          }
+          await Promise.all([mutateUnits(), mutate()]);
+        } catch (e: any) {
+          toast.error("Gagal hapus foto", { description: e.message });
+        }
+      },
+      { key: `del-img-${imageId}` }
+    );
+  };
 
-      await fetchApi(`/admin/products/${editingProduct.id}/images`, {
-        method: "POST",
-        requireAuth: true,
-        body: formData,
-      });
+  const openEditUnit = (u: ProductUnit) => {
+    setEditingUnit(u);
+    setUnitProductId(u.product_id);
+    setUnitBranchInput(u.branch);
+    setUnitForm({
+      imei_1: u.imei_1 || "",
+      imei_2: u.imei_2 || "",
+      serial_number: u.serial_number || "",
+      storage: u.storage || "",
+      color: u.color || "",
+      region_code: u.region_code || "TW/A",
+      condition: u.condition,
+      battery_health: u.battery_health !== null ? String(u.battery_health) : "",
+      cosmetic_grade: u.cosmetic_grade || "",
+      completeness: u.completeness || "",
+      icloud_status: u.icloud_status || "Clean",
+      condition_notes: u.condition_notes || "",
+      cost_price: String(u.cost_price || 0),
+      selling_price: u.selling_price !== null ? String(u.selling_price) : "",
+      warranty_days: String(u.warranty_days ?? 30),
+    });
+    setUnitDialogOpen(true);
+  };
 
-      toast.success("Gambar berhasil diupload.");
-      setSelectedFiles([]);
-      mutate(); // This will refresh the table
-      
-      // Also need to refresh the editingProduct state to show new images in modal
-      const res = await fetchApi(`/products/${editingProduct.slug}`);
-      setEditingProduct(res.data);
+  const saveEditedUnit = async () => {
+    if (!editingUnit || !unitProductId) return;
+    await run(
+      async () => {
+        try {
+          await fetchApi(`/admin/units/${editingUnit.id}`, {
+            method: "PUT",
+            requireAuth: true,
+            body: JSON.stringify({
+              product_id: unitProductId,
+              branch: unitBranchInput,
+              imei_1: unitForm.imei_1 || null,
+              imei_2: unitForm.imei_2 || null,
+              serial_number: unitForm.serial_number || null,
+              storage: unitForm.storage || null,
+              color: unitForm.color || null,
+              region_code: unitForm.region_code || null,
+              condition: unitForm.condition,
+              battery_health: unitForm.battery_health ? Number(unitForm.battery_health) : null,
+              cosmetic_grade: unitForm.cosmetic_grade || null,
+              completeness: unitForm.completeness || null,
+              icloud_status: unitForm.icloud_status || "Clean",
+              condition_notes: unitForm.condition_notes || null,
+              cost_price: Number(unitForm.cost_price || 0),
+              selling_price: unitForm.selling_price !== "" ? Number(unitForm.selling_price) : null,
+              warranty_days: Number(unitForm.warranty_days || 30),
+            }),
+          });
+          toast.success("Unit diperbarui");
+          setUnitDialogOpen(false);
+          await Promise.all([mutateUnits(), mutate()]);
+        } catch (e: any) {
+          toast.error("Gagal menyimpan unit", { description: e.message });
+        }
+      },
+      { key: "save-unit" }
+    );
+  };
 
-    } catch (error: any) {
-      toast.error("Gagal upload", { description: error.message });
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  async function handleDeleteImage(imgId: number) {
-    if (!editingProduct) return;
-    try {
-      await fetchApi(`/admin/products/${editingProduct.id}/images/${imgId}`, {
-        method: "DELETE",
-        requireAuth: true,
-      });
-      toast.success("Gambar dihapus.");
-      mutate();
-      
-      // Refresh local state
-      const res = await fetchApi(`/products/${editingProduct.slug}`);
-      setEditingProduct(res.data);
-    } catch (error: any) {
-      toast.error("Gagal menghapus gambar", { description: error.message });
-    }
-  }
+  const submitRepair = async () => {
+    if (!repairUnit || !repairCost || !repairDesc) return;
+    await run(
+      async () => {
+        try {
+          await fetchApi(`/admin/units/${repairUnit.id}/repairs`, {
+            method: "POST",
+            requireAuth: true,
+            body: JSON.stringify({
+              repair_date: repairDate,
+              cost: Number(repairCost),
+              account_id: repairAccountId ? Number(repairAccountId) : null,
+              description: repairDesc,
+            }),
+          });
+          toast.success("Biaya servis ditambahkan ke HPP unit");
+          setRepairDialogOpen(false);
+          await mutateUnits();
+        } catch (e: any) {
+          toast.error("Gagal mencatat servis", { description: e.message });
+        }
+      },
+      { key: "submit-repair" }
+    );
+  };
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Data Produk</h1>
-          <p className="text-muted-foreground mt-2">Kelola inventaris dan katalog.</p>
-        </div>
-        <Button onClick={openAdd}>
-          <Plus className="mr-2 h-4 w-4" /> Tambah Produk
-        </Button>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Etalase Produk &amp; Unit IMEI</h1>
+        <p className="text-muted-foreground mt-1">
+          Kelola informasi katalog, unit fisik IMEI, serta <strong>foto etalase per unit</strong>. Penambahan stok &amp; barang baru dilakukan terpusat di menu{" "}
+          <Link href="/admin/pembelian" className="text-[var(--red)] font-medium hover:underline">
+            Stok Masuk &amp; Pembelian
+          </Link>.
+        </p>
       </div>
 
-      <div className="flex items-center gap-2 max-w-sm">
-        <Input 
-          placeholder="Cari produk..." 
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="bg-card"
-        />
-        <Button variant="outline" size="icon" onClick={() => mutate()}>
-          <Filter className="h-4 w-4" />
-        </Button>
-      </div>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "etalase" | "units")}>
+        <TabsList>
+          <TabsTrigger value="etalase">Etalase Katalog ({meta?.total ?? products.length})</TabsTrigger>
+          <TabsTrigger value="units">Unit Fisik &amp; Foto Etalase ({units.length})</TabsTrigger>
+        </TabsList>
 
-      <div className="rounded-xl border bg-card overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-16">Foto</TableHead>
-              <TableHead>Produk</TableHead>
-              <TableHead>Harga</TableHead>
-              <TableHead>Stok</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" /></TableCell></TableRow>
-            ) : products.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground">Tidak ada produk.</TableCell></TableRow>
-            ) : (
-              products.map((prod) => (
-                <TableRow key={prod.id}>
-                  <TableCell>
-                    <div className="relative w-12 h-12 rounded-md overflow-hidden bg-muted border">
-                      {prod.images?.[0] ? (
-                        <Image src={prod.images[0].url} alt="" fill unoptimized className="object-cover" />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No img</div>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <p className="font-medium line-clamp-1">{prod.name}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Badge variant="secondary" className="text-[10px]">{prod.category?.name}</Badge>
-                      <span className="text-xs text-muted-foreground">{prod.condition === 'new' ? 'Baru' : 'Bekas'}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-medium">{formatTWD(prod.price)}</TableCell>
-                  <TableCell>
-                    <Badge variant={prod.stock <= 0 ? "destructive" : "outline"}>{prod.stock} unit</Badge>
-                  </TableCell>
-                  <TableCell>
-                    {prod.is_active ? <span className="text-green-600 dark:text-green-400 text-sm">Aktif</span> : <span className="text-muted-foreground text-sm">Nonaktif</span>}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => openImageManager(prod)} title="Kelola Gambar">
-                        <ImagePlus className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(prod)} title="Edit Data">
-                        <Edit2 className="h-4 w-4" />
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger render={<Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" />}>
-                          <Trash2 className="h-4 w-4" />
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Hapus Produk?</AlertDialogTitle>
-                            <AlertDialogDescription>Data produk dan semua gambarnya akan terhapus dari server.</AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Batal</AlertDialogCancel>
-                            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => handleDeleteProduct(prod.id)}>Hapus</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </TableCell>
+        {/* TAB 1: ETALASE KATALOG */}
+        <TabsContent value="etalase" className="space-y-4 pt-4">
+          <div className="flex gap-2 max-w-sm">
+            <Input placeholder="Cari nama produk..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="bg-card" />
+            <Button variant="outline" size="icon" onClick={() => mutate()}><Filter className="h-4 w-4" /></Button>
+          </div>
+
+          <div className="rounded-xl border bg-card overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-16">Foto</TableHead>
+                  <TableHead>Produk Katalog</TableHead>
+                  <TableHead>Harga Tampil</TableHead>
+                  <TableHead>Stok (330 / 281)</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
-              ))
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" /></TableCell></TableRow>
+                ) : products.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-28 text-center text-muted-foreground">
+                      Belum ada produk. Tambahkan stok awal atau pembelian baru melalui menu{" "}
+                      <Link href="/admin/pembelian" className="text-[var(--red)] font-semibold hover:underline">
+                        Stok Masuk &amp; Pembelian
+                      </Link>.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  products.map((prod) => {
+                    const catalogImgs = prod.images || [];
+                    const unitPhotos = (prod.available_units || []).flatMap((u) => u.images || []);
+                    const coverUrl = catalogImgs[0]?.url || unitPhotos[0]?.url || null;
+                    const catalogCount = catalogImgs.length;
+                    const unitPhotoCount = unitPhotos.length;
+
+                    return (
+                      <TableRow key={prod.id}>
+                        <TableCell>
+                          <div className="relative w-12 h-12 rounded-md overflow-hidden bg-muted border">
+                            {coverUrl ? (
+                              <Image src={coverUrl} alt="" fill unoptimized className="object-cover" />
+                            ) : (
+                              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">No img</div>
+                            )}
+                            {catalogCount === 0 && unitPhotoCount > 0 && (
+                              <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[8px] text-center text-white py-0.5 leading-none">
+                                Auto Unit
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <p className="font-medium line-clamp-1">{prod.name}</p>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <Badge variant="secondary" className="text-[10px]">
+                              {prod.category?.name}{prod.category && !prod.category.is_active ? " (Nonaktif)" : ""}
+                            </Badge>
+                            {prod.brand && <Badge variant="outline" className="text-[10px]">{prod.brand.name}</Badge>}
+                            {prod.device_series && <Badge variant="outline" className="text-[10px]">{prod.device_series.name}</Badge>}
+                            <Badge variant="outline" className="text-[10px]">{prod.is_serialized !== false ? "Per-IMEI" : "Non-IMEI"}</Badge>
+                            {prod.is_serialized !== false && (
+                              <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                                {catalogCount} cover • {unitPhotoCount} foto unit
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-medium">{formatTWD(prod.price)}</TableCell>
+                        <TableCell>
+                          <Badge variant={prod.stock <= 0 ? "destructive" : "outline"}>
+                            {prod.stock} unit ({prod.stock_room330 ?? 0}/{prod.stock_room281 ?? 0})
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {prod.is_active ? <span className="text-green-600 dark:text-green-400 text-sm">Aktif</span> : <span className="text-muted-foreground text-sm">Nonaktif</span>}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              title="Upload foto utama / cover yang tampil di halaman Katalog (/katalog)"
+                              onClick={() => {
+                                setImageTarget({ type: "product", product: prod });
+                                setSelectedFiles([]);
+                              }}
+                            >
+                              <ImagePlus className="h-3.5 w-3.5 mr-1" />
+                              Foto Katalog ({catalogCount})
+                            </Button>
+                            {prod.is_serialized !== false && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                title="Kelola foto fisik per unit IMEI produk ini"
+                                onClick={() => {
+                                  setUnitProductFilter(String(prod.id));
+                                  setActiveTab("units");
+                                }}
+                              >
+                                <ImagePlus className="h-3.5 w-3.5 mr-1" />
+                                Foto Unit ({unitPhotoCount})
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" onClick={() => openEdit(prod)} title="Edit Info Katalog"><Edit2 className="h-4 w-4" /></Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger render={<Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" disabled={isLocked(`del-prod-${prod.id}`)} />}>
+                                {isLocked(`del-prod-${prod.id}`) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Hapus Produk?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Produk katalog beserta seluruh unit fisik yang belum terjual dan foto-fotonya akan ikut dihapus. Produk yang sudah pernah terjual tidak bisa dihapus.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel disabled={isLocked(`del-prod-${prod.id}`)}>Batal</AlertDialogCancel>
+                                  <AlertDialogAction className="bg-destructive text-destructive-foreground" disabled={isLocked(`del-prod-${prod.id}`)} onClick={() => handleDeleteProduct(prod.id)}>Hapus</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        {/* TAB 2: UNIT FISIK & FOTO ETALASE PER UNIT */}
+        <TabsContent value="units" className="space-y-4 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input placeholder="Cari IMEI 1 / IMEI 2 / SN / Nama..." value={unitSearch} onChange={(e) => setUnitSearch(e.target.value)} className="max-w-xs bg-card font-mono" />
+            <div className="w-60">
+              <SearchableSelect
+                value={unitProductFilter}
+                searchPlaceholder="Cari produk katalog..."
+                onValueChange={setUnitProductFilter}
+                options={[
+                  { value: "all", label: "Semua Produk Katalog" },
+                  ...serializedProducts.map((p) => ({ value: String(p.id), label: p.name })),
+                ]}
+              />
+            </div>
+            <div className="w-48">
+              <SearchableSelect
+                value={unitStatus}
+                searchable={false}
+                onValueChange={setUnitStatus}
+                options={[
+                  { value: "available", label: "Siap Jual (Available)" },
+                  { value: "sold", label: "Terjual (Sold)" },
+                  { value: "in_service", label: "Servis" },
+                  { value: "returned", label: "Retur" },
+                  { value: "all", label: "Semua Status" },
+                ]}
+              />
+            </div>
+            <div className="w-40">
+              <SearchableSelect
+                value={unitBranch}
+                searchable={false}
+                onValueChange={setUnitBranch}
+                options={[
+                  { value: "all", label: "Semua Cabang" },
+                  { value: "room330", label: "Room 330" },
+                  { value: "room281", label: "Room 281" },
+                ]}
+              />
+            </div>
+            {unitProductFilter !== "all" && (
+              <Button variant="ghost" size="sm" onClick={() => setUnitProductFilter("all")} className="text-xs">
+                <X className="h-3.5 w-3.5 mr-1" /> Reset Filter Produk
+              </Button>
             )}
-          </TableBody>
-        </Table>
-      </div>
+          </div>
 
-      {/* Pagination Controls */}
-      {meta && meta.last_page > 1 && (
-        <div className="flex justify-center items-center gap-4">
-          <Button variant="outline" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Prev</Button>
-          <span className="text-sm text-muted-foreground">Hal {page} dari {meta.last_page}</span>
-          <Button variant="outline" disabled={page === meta.last_page} onClick={() => setPage(p => p + 1)}>Next</Button>
-        </div>
-      )}
+          <div className="rounded-xl border bg-card overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-20">Foto Unit</TableHead>
+                  <TableHead>Produk &amp; IMEI</TableHead>
+                  <TableHead>Kondisi &amp; Spesifikasi</TableHead>
+                  <TableHead>Cabang</TableHead>
+                  <TableHead>HPP (Modal+Servis)</TableHead>
+                  <TableHead>Harga Jual</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {unitsLoading ? (
+                  <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></TableCell></TableRow>
+                ) : units.length === 0 ? (
+                  <TableRow><TableCell colSpan={8} className="h-24 text-center text-muted-foreground">Belum ada unit IMEI yang cocok.</TableCell></TableRow>
+                ) : (
+                  units.map((u) => {
+                    const totalCost = Number(u.cost_price) + Number(u.repair_cost || 0);
+                    const unitCover = u.images?.[0]?.url || null;
+                    const unitPhotoCount = u.images?.length || 0;
+                    return (
+                      <TableRow key={u.id}>
+                        <TableCell>
+                          <button
+                            type="button"
+                            onClick={() => { setImageTarget({ type: "unit", unit: u }); setSelectedFiles([]); }}
+                            className="relative w-12 h-12 rounded-md overflow-hidden bg-muted border block cursor-pointer hover:border-[var(--red)] transition-colors"
+                            title="Klik untuk kelola foto unit ini"
+                          >
+                            {unitCover ? (
+                              <Image src={unitCover} alt="" fill unoptimized className="object-cover" />
+                            ) : (
+                              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">+ Foto</div>
+                            )}
+                            <span className="absolute bottom-0 right-0 px-1 text-[9px] font-bold bg-black/75 text-white rounded-tl">
+                              {unitPhotoCount}/5
+                            </span>
+                          </button>
+                        </TableCell>
+                        <TableCell>
+                          <p className="font-medium text-sm">{u.product?.name}</p>
+                          <p className="text-xs font-mono text-muted-foreground">IMEI 1: {u.imei_1 || u.serial_number || "-"}</p>
+                          {u.imei_2 && <p className="text-[11px] font-mono text-muted-foreground">IMEI 2: {u.imei_2}</p>}
+                        </TableCell>
+                        <TableCell className="text-xs space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant={u.condition === "new" ? "default" : "secondary"} className="text-[10px]">
+                              {u.condition === "new" ? "Baru" : "Bekas"}
+                            </Badge>
+                            <span>{[u.storage, u.color, u.region_code].filter(Boolean).join(" • ") || "-"}</span>
+                          </div>
+                          <p className="text-muted-foreground">
+                            {[u.cosmetic_grade, u.battery_health ? `BH ${u.battery_health}%` : null, u.icloud_status].filter(Boolean).join(" | ")}
+                          </p>
+                        </TableCell>
+                        <TableCell className="text-xs uppercase font-medium">{u.branch}</TableCell>
+                        <TableCell className="text-xs">
+                          <p className="font-medium">{formatTWD(totalCost)}</p>
+                          {Number(u.repair_cost) > 0 && <span className="text-[10px] text-orange-500">+Servis {formatTWD(u.repair_cost)}</span>}
+                        </TableCell>
+                        <TableCell className="font-medium text-sm">
+                          {formatTWD(u.selling_price ?? u.product?.price ?? 0)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={u.status === "available" ? "outline" : "secondary"}>{u.status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              title="Kelola Foto Unit Ini"
+                              onClick={() => { setImageTarget({ type: "unit", unit: u }); setSelectedFiles([]); }}
+                            >
+                              <ImagePlus className="h-3.5 w-3.5 mr-1" /> Foto ({unitPhotoCount})
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Tambah Biaya Servis ke HPP"
+                              onClick={() => {
+                                setRepairUnit(u);
+                                setRepairCost("");
+                                setRepairDesc("");
+                                setRepairAccountId(paymentAccounts[0]?.id ? String(paymentAccounts[0].id) : "");
+                                setRepairDialogOpen(true);
+                              }}
+                            >
+                              <Wrench className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => openEditUnit(u)} title="Edit Unit IMEI"><Edit2 className="h-4 w-4" /></Button>
+                            {u.status !== "sold" && u.status !== "reserved" && (
+                              <AlertDialog>
+                                <AlertDialogTrigger render={<Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" title="Hapus Unit IMEI" disabled={isLocked(`del-unit-${u.id}`)} />}>
+                                  {isLocked(`del-unit-${u.id}`) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Hapus Unit IMEI?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Unit {u.product?.name} (IMEI: {u.imei_1 || u.serial_number || "-"}) beserta foto unitnya akan dihapus dan stok berkurang.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel disabled={isLocked(`del-unit-${u.id}`)}>Batal</AlertDialogCancel>
+                                    <AlertDialogAction className="bg-destructive text-destructive-foreground" disabled={isLocked(`del-unit-${u.id}`)} onClick={() => handleDeleteUnit(u.id)}>
+                                      Hapus Unit
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+      </Tabs>
 
-      {/* DIALOG 1: FORM DATA PRODUK */}
+      {/* EDIT INFO KATALOG PRODUK */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingProduct ? "Edit Data Produk" : "Tambah Produk Baru"}</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>Edit Info Katalog Produk</DialogTitle></DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmitData, () => {
-              toast.error("Validasi gagal", { description: "Ada input wajib yang terlewat. Cek tulisan merah." });
-            })} className="space-y-6 pt-4">
+            <form onSubmit={form.handleSubmit(onSubmitData)} className="space-y-4 pt-2">
               <div className="grid sm:grid-cols-2 gap-4">
                 <FormField control={form.control} name="name" render={({ field }) => (
                   <FormItem><FormLabel>Nama Produk</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
@@ -355,171 +733,275 @@ export default function ProdukPage() {
                 <FormField control={form.control} name="category_id" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Kategori</FormLabel>
-                    <Select onValueChange={(val) => field.onChange(Number(val))} value={String(field.value || "")}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Pilih kategori">
-                            {categories?.find((c) => String(c.id) === String(field.value))?.name || "Pilih kategori"}
-                          </SelectValue>
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {categories?.map((cat) => (
-                          <SelectItem key={cat.id} value={String(cat.id)}>{cat.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
+                    <FormControl>
+                      <SearchableSelect
+                        value={field.value ? String(field.value) : ""}
+                        placeholder="Pilih kategori..."
+                        searchPlaceholder="Cari kategori..."
+                        onValueChange={(v) => field.onChange(Number(v))}
+                        options={categories.map((c) => ({
+                          value: String(c.id),
+                          label: c.name,
+                          badge: !c.is_active ? "Nonaktif" : undefined,
+                        }))}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="brand_id" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Brand</FormLabel>
+                    <FormControl>
+                      <SearchableSelect
+                        value={field.value ? String(field.value) : "none"}
+                        placeholder="Tanpa Brand"
+                        searchPlaceholder="Cari brand..."
+                        onValueChange={(v) => { field.onChange(v === "none" ? null : Number(v)); form.setValue("device_series_id", null); }}
+                        options={[
+                          { value: "none", label: "Tanpa Brand" },
+                          ...brands.map((b) => ({ value: String(b.id), label: b.name })),
+                        ]}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="device_series_id" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Seri Device</FormLabel>
+                    <FormControl>
+                      <SearchableSelect
+                        value={field.value ? String(field.value) : "none"}
+                        placeholder="Tanpa Seri"
+                        searchPlaceholder="Cari seri device..."
+                        onValueChange={(v) => field.onChange(v === "none" ? null : Number(v))}
+                        options={[
+                          { value: "none", label: "Tanpa Seri" },
+                          ...filteredSeries.map((s) => ({
+                            value: String(s.id),
+                            label: s.name,
+                            badge: s.brand?.name,
+                          })),
+                        ]}
+                      />
+                    </FormControl>
                   </FormItem>
                 )} />
               </div>
 
               <FormField control={form.control} name="description" render={({ field }) => (
-                <FormItem><FormLabel>Deskripsi</FormLabel><FormControl><Textarea rows={4} {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Deskripsi</FormLabel><FormControl><Textarea rows={3} {...field} /></FormControl></FormItem>
               )} />
 
-              <div className="grid sm:grid-cols-3 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4 items-end">
                 <FormField control={form.control} name="price" render={({ field }) => (
-                  <FormItem><FormLabel>Harga (NT$)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem><FormLabel>Harga Patokan Katalog (NT$)</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                 )} />
-                <FormField control={form.control} name="stock" render={({ field }) => (
-                  <FormItem><FormLabel>Stok Fisik</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="condition" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Kondisi</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue>
-                            {field.value === "new" ? "Baru" : field.value === "used" ? "Bekas" : "Pilih kondisi"}
-                          </SelectValue>
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="new">Baru</SelectItem>
-                        <SelectItem value="used">Bekas</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
+                <FormField control={form.control} name="is_serialized" render={({ field }) => (
+                  <FormItem className="flex flex-col justify-end pb-2">
+                    <div className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="m-0">Perangkat Ber-IMEI</FormLabel></div>
                   </FormItem>
                 )} />
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4">
-                <FormField control={form.control} name="branch" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Lokasi Tersedia</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue>
-                            {field.value === "both" ? "Keduanya (Room 330 & 281)" : field.value === "room330" ? "Room 330 Saja" : field.value === "room281" ? "Room 281 Saja" : "Pilih lokasi"}
-                          </SelectValue>
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="both">Keduanya (Room 330 & 281)</SelectItem>
-                        <SelectItem value="room330">Room 330 Saja</SelectItem>
-                        <SelectItem value="room281">Room 281 Saja</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="wa_message_template" render={({ field }) => (
-                  <FormItem><FormLabel>Custom WA Teks (Opsional)</FormLabel><FormControl><Input placeholder="Bawaan setting global" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-              </div>
-
-              {/* Switches */}
-              <div className="flex gap-8 py-4 border-y">
-                <FormField control={form.control} name="is_featured" render={({ field }) => (
-                  <FormItem className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="!mt-0">Produk Unggulan</FormLabel></FormItem>
-                )} />
-                <FormField control={form.control} name="is_active" render={({ field }) => (
-                  <FormItem className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="!mt-0">Status Aktif</FormLabel></FormItem>
-                )} />
-              </div>
-
-              {/* SEO */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-medium text-muted-foreground">SEO Meta (Opsional)</h3>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <FormField control={form.control} name="meta_title" render={({ field }) => (
-                    <FormItem><FormControl><Input placeholder="Meta Title" {...field} /></FormControl><FormMessage /></FormItem>
+              {!watchedIsSerialized && (
+                <div className="grid sm:grid-cols-4 gap-4 p-3 rounded-lg border bg-muted/30">
+                  <FormField control={form.control} name="condition" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Kondisi</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent><SelectItem value="new">Baru</SelectItem><SelectItem value="used">Bekas</SelectItem></SelectContent>
+                      </Select>
+                    </FormItem>
                   )} />
-                  <FormField control={form.control} name="meta_description" render={({ field }) => (
-                    <FormItem><FormControl><Input placeholder="Meta Description" {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormField control={form.control} name="cost_price" render={({ field }) => (
+                    <FormItem><FormLabel>HPP / Modal (NT$)</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={form.control} name="stock_room330" render={({ field }) => (
+                    <FormItem><FormLabel>Stok Room 330</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={form.control} name="stock_room281" render={({ field }) => (
+                    <FormItem><FormLabel>Stok Room 281</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                   )} />
                 </div>
+              )}
+
+              <div className="flex gap-8 py-2 border-y">
+                <FormField control={form.control} name="is_featured" render={({ field }) => (
+                  <FormItem className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="!mt-0">Unggulan</FormLabel></FormItem>
+                )} />
+                <FormField control={form.control} name="is_active" render={({ field }) => (
+                  <FormItem className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="!mt-0">Aktif</FormLabel></FormItem>
+                )} />
               </div>
 
-              <div className="flex justify-end pt-4">
-                <Button type="submit" disabled={isSaving}>
-                  {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Simpan Data Produk
-                </Button>
-              </div>
+              <div className="flex justify-end"><Button type="submit" disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan Perubahan</Button></div>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
 
-      {/* DIALOG 2: IMAGE MANAGER */}
-      <Dialog open={isImageOpen} onOpenChange={setIsImageOpen}>
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogHeader>
-            <DialogTitle>Kelola Gambar - {editingProduct?.name}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-6 pt-4">
-            
-            {/* Existing Images */}
-            <div>
-              <h4 className="text-sm font-medium mb-3">Gambar Tersimpan ({editingProduct?.images?.length || 0}/5)</h4>
-              <div className="grid grid-cols-4 gap-4">
-                {editingProduct?.images?.map((img) => (
-                  <div key={img.id} className="relative group aspect-square rounded-lg border overflow-hidden bg-muted">
-                    <Image src={img.url} alt="" fill unoptimized className="object-cover" />
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleDeleteImage(img.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+      {/* EDIT EXISTING UNIT IMEI */}
+      <Dialog open={unitDialogOpen} onOpenChange={setUnitDialogOpen}>
+        <DialogContent className="sm:max-w-[740px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Edit Unit IMEI</DialogTitle></DialogHeader>
+          <div className="space-y-4 pt-2">
+            <ImeiFieldLookup
+              value={unitForm.imei_1}
+              onChange={(val) => setUnitForm((prev) => ({ ...prev, imei_1: val }))}
+              imei2Value={unitForm.imei_2}
+              onImei2Change={(val) => setUnitForm((prev) => ({ ...prev, imei_2: val }))}
+            />
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Produk Katalog</Label>
+                <SearchableSelect
+                  value={unitProductId ? String(unitProductId) : ""}
+                  searchPlaceholder="Cari produk katalog..."
+                  onValueChange={(v) => setUnitProductId(Number(v))}
+                  options={allProducts.map((p) => ({
+                    value: String(p.id),
+                    label: p.name,
+                    description: [p.brand?.name, p.category?.name].filter(Boolean).join(" • ") || undefined,
+                  }))}
+                />
               </div>
-              {(!editingProduct?.images || editingProduct.images.length === 0) && (
-                <p className="text-sm text-muted-foreground">Belum ada gambar diupload.</p>
-              )}
+              <div className="space-y-1">
+                <Label className="text-xs">Cabang</Label>
+                <SearchableSelect
+                  value={unitBranchInput}
+                  searchable={false}
+                  onValueChange={(v) => setUnitBranchInput(v as "room330" | "room281")}
+                  options={[
+                    { value: "room330", label: "Room 330" },
+                    { value: "room281", label: "Room 281" },
+                  ]}
+                />
+              </div>
             </div>
-
-            {/* Upload New Images */}
-            {editingProduct && (editingProduct.images?.length || 0) < 5 && (
-              <div className="pt-4 border-t">
-                <h4 className="text-sm font-medium mb-3">Upload Baru</h4>
-                <div className="flex gap-4 items-start">
-                  <Input 
-                    type="file" 
-                    multiple 
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => {
-                      const files = Array.from(e.target.files || []);
-                      // Limit array strictly to the remaining slots
-                      const remaining = 5 - (editingProduct.images?.length || 0);
-                      setSelectedFiles(files.slice(0, remaining));
-                    }}
-                  />
-                  <Button onClick={handleUploadImages} disabled={selectedFiles.length === 0 || isSaving}>
-                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Upload"}
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Pilih maksimal {5 - (editingProduct.images?.length || 0)} gambar. Format: JPG/PNG/WEBP (Maks 10MB per file).
-                </p>
-              </div>
-            )}
-            
+            <UnitQuickChips unit={unitForm} onChange={setUnitForm} />
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setUnitDialogOpen(false)}>Batal</Button>
+              <Button onClick={saveEditedUnit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan Unit</Button>
+            </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* TAMBAH BIAYA SERVIS UNIT */}
+      <Dialog open={repairDialogOpen} onOpenChange={setRepairDialogOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Tambah Biaya Servis / Sparepart Unit</DialogTitle></DialogHeader>
+          <div className="space-y-3 pt-2 text-sm">
+            <p className="text-muted-foreground text-xs">Unit: <strong>{repairUnit?.product?.name}</strong> (IMEI: {repairUnit?.imei_1})</p>
+            <div className="space-y-1"><Label>Tanggal</Label><Input type="date" value={repairDate} onChange={(e) => setRepairDate(e.target.value)} /></div>
+            <div className="space-y-1"><Label>Keterangan Servis</Label><Input value={repairDesc} onChange={(e) => setRepairDesc(e.target.value)} placeholder="cth: Ganti Baterai Ori" /></div>
+            <div className="space-y-1"><Label>Biaya (NT$)</Label><Input type="number" value={repairCost} onChange={(e) => setRepairCost(e.target.value)} /></div>
+            <div className="space-y-1">
+              <Label>Sumber Dana Pembayaran</Label>
+              <SearchableSelect
+                value={repairAccountId}
+                searchPlaceholder="Cari akun..."
+                onValueChange={setRepairAccountId}
+                options={paymentAccounts.map((a) => ({
+                  value: String(a.id),
+                  label: a.name,
+                  badge: formatTWD(a.balance),
+                }))}
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={submitRepair} disabled={isSavingRepair || !repairCost || !repairDesc}>
+                {isSavingRepair && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Simpan Biaya ke HPP
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* KELOLA FOTO KATALOG / UNIT / AKSESORIS */}
+      <Dialog open={!!imageTarget} onOpenChange={(open) => { if (!open) { setImageTarget(null); setSelectedFiles([]); } }}>
+        <DialogContent className="sm:max-w-[620px]">
+          <DialogHeader>
+            <DialogTitle>
+              {imageTarget?.type === "unit"
+                ? `Kelola Foto Unit - ${imageTarget.unit.product?.name || "Unit"}`
+                : `Kelola Foto Cover Katalog - ${imageTarget?.product?.name || ""}`}
+            </DialogTitle>
+          </DialogHeader>
+          {(() => {
+            const currentImgs = imageTarget?.type === "unit"
+              ? (imageTarget.unit.images || [])
+              : (imageTarget?.product?.images || []);
+            const maxRemaining = Math.max(0, 5 - currentImgs.length);
+
+            return (
+              <div className="space-y-5 pt-2">
+                {imageTarget?.type === "unit" ? (
+                  <div className="p-3 rounded-lg bg-muted/40 border text-xs flex flex-wrap gap-x-4 gap-y-1">
+                    <span>IMEI 1: <strong className="font-mono">{imageTarget.unit.imei_1 || imageTarget.unit.serial_number || "-"}</strong></span>
+                    {imageTarget.unit.storage && <span>Storage: <strong>{imageTarget.unit.storage}</strong></span>}
+                    {imageTarget.unit.color && <span>Warna: <strong>{imageTarget.unit.color}</strong></span>}
+                    {imageTarget.unit.battery_health && <span>BH: <strong>{imageTarget.unit.battery_health}%</strong></span>}
+                    <span className="uppercase">Cabang: <strong>{imageTarget.unit.branch}</strong></span>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-lg bg-muted/40 border text-xs text-muted-foreground">
+                    Foto pertama (<strong>Utama</strong>) di sini akan dipakai sebagai cover utama produk di halaman <strong>/katalog</strong>. Jika dikosongkan, sistem otomatis mengambil foto dari unit pertama yang tersedia.
+                  </div>
+                )}
+
+                {currentImgs.length === 0 ? (
+                  <div className="py-8 border border-dashed rounded-xl text-center text-xs text-muted-foreground">
+                    {imageTarget?.type === "unit"
+                      ? "Belum ada foto fisik unit. Upload hingga 5 foto untuk ditampilkan saat unit ini dipilih di halaman detail."
+                      : "Belum ada foto cover katalog. Upload hingga 5 foto untuk ditampilkan di etalase /katalog."}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                    {currentImgs.map((img, i) => (
+                      <div key={img.id} className="relative group aspect-square rounded-lg border overflow-hidden bg-muted">
+                        <Image src={img.url} alt="" fill unoptimized className="object-cover" />
+                        {i === 0 && (
+                          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-semibold text-white">
+                            Utama
+                          </span>
+                        )}
+                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            className="h-8 w-8"
+                            disabled={isLocked(`del-img-${img.id}`)}
+                            onClick={() => handleDeleteImage(img.id)}
+                          >
+                            {isLocked(`del-img-${img.id}`) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {maxRemaining > 0 && (
+                  <div className="flex flex-col sm:flex-row gap-3 pt-2 border-t">
+                    <Input
+                      key={`upload-${currentImgs.length}`}
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => setSelectedFiles(Array.from(e.target.files || []).slice(0, maxRemaining))}
+                    />
+                    <Button onClick={handleUploadImages} disabled={selectedFiles.length === 0 || isSaving} className="shrink-0">
+                      {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Upload ({selectedFiles.length})
+                    </Button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

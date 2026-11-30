@@ -25,7 +25,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       product.meta_description ||
       product.description?.substring(0, 160) ||
       `Beli ${product.name} kualitas terbaik harga termurah di Yuni Counter Taichung, Taiwan.`;
-    const firstImage = product.images?.[0]?.url || `${baseUrl}/og-image.jpg`;
+    const unitCover = product.available_units?.find((u) => u.images && u.images.length > 0)?.images?.[0]?.url;
+    const firstImage = product.images?.[0]?.url || unitCover || `${baseUrl}/og-image.jpg`;
 
     return {
       title,
@@ -54,7 +55,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         images: [firstImage],
       },
     };
-  } catch (error) {
+  } catch {
     return {
       title: "Produk Tidak Ditemukan | Yuni Counter",
     };
@@ -65,77 +66,79 @@ export default async function ProductPage({ params }: PageProps) {
   const resolvedParams = await params;
   const slug = resolvedParams.slug;
 
+  let initialData: Product;
   try {
     // Fetch initial data on server for SSR
     const response = await fetchApi(`/products/${slug}`);
-    const initialData: Product = response.data;
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://yuni.vanzodev.my.id";
-
-    const productSchema = {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      name: initialData.name,
-      description: initialData.description,
-      image: initialData.images?.map((img) => img.url) || [],
-      offers: {
-        "@type": "Offer",
-        priceCurrency: "TWD",
-        price: initialData.price,
-        itemCondition:
-          initialData.condition === "new"
-            ? "https://schema.org/NewCondition"
-            : "https://schema.org/UsedCondition",
-        availability:
-          initialData.stock > 0
-            ? "https://schema.org/InStock"
-            : "https://schema.org/OutOfStock",
-        seller: {
-          "@type": "ElectronicsStore",
-          name: "Yuni Counter",
-          url: baseUrl,
-        },
-      },
-    };
-
-    const breadcrumbSchema = {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        {
-          "@type": "ListItem",
-          position: 1,
-          name: "Beranda",
-          item: baseUrl,
-        },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: "Katalog",
-          item: `${baseUrl}/katalog`,
-        },
-        {
-          "@type": "ListItem",
-          position: 3,
-          name: initialData.name,
-          item: `${baseUrl}/katalog/${slug}`,
-        },
-      ],
-    };
-
-    return (
-      <>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
-        />
-        <ProductDetailClient initialData={initialData} slug={slug} />
-      </>
-    );
-  } catch (error) {
+    initialData = response.data;
+  } catch {
     notFound();
   }
+
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://yuni.vanzodev.my.id";
+
+  const productSchema = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: initialData.name,
+    description: initialData.description,
+    image: initialData.images?.map((img) => img.url) || [],
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "TWD",
+      price: initialData.price,
+      itemCondition:
+        initialData.condition === "new"
+          ? "https://schema.org/NewCondition"
+          : "https://schema.org/UsedCondition",
+      availability:
+        initialData.stock > 0
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
+      seller: {
+        "@type": "ElectronicsStore",
+        name: "Yuni Counter",
+        url: baseUrl,
+      },
+    },
+  };
+
+  const breadcrumbSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Beranda",
+        item: baseUrl,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Katalog",
+        item: `${baseUrl}/katalog`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: initialData.name,
+        item: `${baseUrl}/katalog/${slug}`,
+      },
+    ],
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
+      <ProductDetailClient initialData={initialData} slug={slug} />
+    </>
+  );
 }
