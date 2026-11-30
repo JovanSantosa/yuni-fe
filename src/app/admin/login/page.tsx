@@ -109,7 +109,7 @@ export default function LoginPage() {
                       </FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="admin@yunicounter.com"
+                          placeholder="Masukkan email admin"
                           type="email"
                           autoComplete="email"
                           className="bg-[var(--search-bg)] border-[var(--border)] h-11 text-sm focus:border-[var(--red)] focus:ring-[var(--red-soft)]"
@@ -162,12 +162,6 @@ export default function LoginPage() {
                 </button>
               </form>
             </Form>
-          </div>
-
-          <div className="text-center">
-            <p className="text-xs text-[var(--body-text)] font-light">
-              Default akses demo: <span className="font-medium text-[var(--text-heading)]">admin@yunicounter.com</span> / <span className="font-medium text-[var(--text-heading)]">password</span>
-            </p>
           </div>
         </div>
 
