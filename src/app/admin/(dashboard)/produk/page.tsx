@@ -34,6 +34,7 @@ import { UnitQuickChips, UnitFormState } from "@/components/admin/UnitQuickChips
 import { useActionLock } from "@/hooks/useActionLock";
 import { toLocalDateInput } from "@/lib/date";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { TablePagination, extractPaginationMeta } from "@/components/admin/TablePagination";
 
 const productSchema = z.object({
   category_id: z.coerce.number().min(1, "Pilih kategori"),
@@ -76,15 +77,18 @@ const emptyUnitState = (): UnitFormState => ({
 
 export default function ProdukPage() {
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(20);
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"etalase" | "units">("etalase");
+  const [unitPage, setUnitPage] = useState(1);
+  const [unitPerPage, setUnitPerPage] = useState(20);
   const [unitSearch, setUnitSearch] = useState("");
   const [unitStatus, setUnitStatus] = useState("available");
   const [unitBranch, setUnitBranch] = useState("all");
   const [unitProductFilter, setUnitProductFilter] = useState("all");
 
   const { data: productsData, isLoading, mutate } = useSWR<PaginatedResponse<Product>>(
-    `/admin/products?page=${page}&per_page=15${search ? `&search=${encodeURIComponent(search)}` : ""}`,
+    `/admin/products?page=${page}&per_page=${perPage}${search ? `&search=${encodeURIComponent(search)}` : ""}`,
     swrFetcher
   );
   const { data: allProductsRes, mutate: mutateAllProducts } = useSWR<PaginatedResponse<Product>>(
@@ -96,7 +100,7 @@ export default function ProdukPage() {
   const { data: seriesRes } = useSWR<{ data: DeviceSeries[] }>("/admin/device-series", swrFetcher);
   const { data: accountsRes } = useSWR<{ data: any[] }>("/admin/accounts", swrFetcher);
   const { data: unitsRes, isLoading: unitsLoading, mutate: mutateUnits } = useSWR<PaginatedResponse<ProductUnit>>(
-    `/admin/units?status=${unitStatus}&branch=${unitBranch}${unitProductFilter !== "all" ? `&product_id=${unitProductFilter}` : ""}${unitSearch ? `&search=${encodeURIComponent(unitSearch)}` : ""}`,
+    `/admin/units?page=${unitPage}&per_page=${unitPerPage}&status=${unitStatus}&branch=${unitBranch}${unitProductFilter !== "all" ? `&product_id=${unitProductFilter}` : ""}${unitSearch ? `&search=${encodeURIComponent(unitSearch)}` : ""}`,
     swrFetcher
   );
 
@@ -106,8 +110,9 @@ export default function ProdukPage() {
   const products = productsData?.data || [];
   const allProducts = allProductsRes?.data || products;
   const serializedProducts = allProducts.filter((p) => p.is_serialized !== false);
-  const meta = productsData?.meta;
+  const catalogMeta = extractPaginationMeta(productsData, perPage);
   const units = unitsRes?.data || [];
+  const unitsMeta = extractPaginationMeta(unitsRes, unitPerPage);
   const paymentAccounts = (accountsRes?.data || []).filter((a) => ["cash", "bank", "ewallet"].includes(a.subtype));
 
   // Edit Catalog Info Dialog & Unified Image Manager Dialog (Unit IMEI or Non-IMEI Accessory)
@@ -201,8 +206,12 @@ export default function ProdukPage() {
         try {
           await fetchApi(`/admin/products/${id}`, { method: "DELETE", requireAuth: true });
           toast.success("Produk beserta unit belum terjual berhasil dihapus");
+          if (products.length === 1 && page > 1) {
+            setPage((p) => Math.max(1, p - 1));
+          }
           if (unitProductFilter === String(id)) {
             setUnitProductFilter("all");
+            setUnitPage(1);
           }
           await Promise.all([mutate(), mutateAllProducts(), mutateUnits()]);
         } catch (e: any) {
@@ -219,6 +228,9 @@ export default function ProdukPage() {
         try {
           await fetchApi(`/admin/units/${unitId}`, { method: "DELETE", requireAuth: true });
           toast.success("Unit IMEI berhasil dihapus");
+          if (units.length === 1 && unitPage > 1) {
+            setUnitPage((p) => Math.max(1, p - 1));
+          }
           await Promise.all([mutateUnits(), mutate(), mutateAllProducts()]);
         } catch (e: any) {
           toast.error("Gagal menghapus unit", { description: e.message });
@@ -403,8 +415,8 @@ export default function ProdukPage() {
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "etalase" | "units")}>
         <TabsList>
-          <TabsTrigger value="etalase">Etalase Katalog ({meta?.total ?? products.length})</TabsTrigger>
-          <TabsTrigger value="units">Unit Fisik &amp; Foto Etalase ({units.length})</TabsTrigger>
+          <TabsTrigger value="etalase">Etalase Katalog ({catalogMeta.total})</TabsTrigger>
+          <TabsTrigger value="units">Unit Fisik &amp; Foto Etalase ({unitsMeta.total})</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: ETALASE KATALOG */}
@@ -508,6 +520,7 @@ export default function ProdukPage() {
                                 title="Kelola foto fisik per unit IMEI produk ini"
                                 onClick={() => {
                                   setUnitProductFilter(String(prod.id));
+                                  setUnitPage(1);
                                   setActiveTab("units");
                                 }}
                               >
@@ -542,17 +555,39 @@ export default function ProdukPage() {
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            meta={catalogMeta}
+            perPage={perPage}
+            itemLabel="produk"
+            isLoading={isLoading}
+            onPageChange={setPage}
+            onPerPageChange={(next) => {
+              setPerPage(next);
+              setPage(1);
+            }}
+          />
         </TabsContent>
 
         {/* TAB 2: UNIT FISIK & FOTO ETALASE PER UNIT */}
         <TabsContent value="units" className="space-y-4 pt-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Input placeholder="Cari IMEI 1 / IMEI 2 / SN / Nama..." value={unitSearch} onChange={(e) => setUnitSearch(e.target.value)} className="max-w-xs bg-card font-mono" />
+            <Input
+              placeholder="Cari IMEI 1 / IMEI 2 / SN / Nama..."
+              value={unitSearch}
+              onChange={(e) => {
+                setUnitSearch(e.target.value);
+                setUnitPage(1);
+              }}
+              className="max-w-xs bg-card font-mono"
+            />
             <div className="w-60">
               <SearchableSelect
                 value={unitProductFilter}
                 searchPlaceholder="Cari produk katalog..."
-                onValueChange={setUnitProductFilter}
+                onValueChange={(val) => {
+                  setUnitProductFilter(val);
+                  setUnitPage(1);
+                }}
                 options={[
                   { value: "all", label: "Semua Produk Katalog" },
                   ...serializedProducts.map((p) => ({ value: String(p.id), label: p.name })),
@@ -563,7 +598,10 @@ export default function ProdukPage() {
               <SearchableSelect
                 value={unitStatus}
                 searchable={false}
-                onValueChange={setUnitStatus}
+                onValueChange={(val) => {
+                  setUnitStatus(val);
+                  setUnitPage(1);
+                }}
                 options={[
                   { value: "available", label: "Siap Jual (Available)" },
                   { value: "sold", label: "Terjual (Sold)" },
@@ -577,7 +615,10 @@ export default function ProdukPage() {
               <SearchableSelect
                 value={unitBranch}
                 searchable={false}
-                onValueChange={setUnitBranch}
+                onValueChange={(val) => {
+                  setUnitBranch(val);
+                  setUnitPage(1);
+                }}
                 options={[
                   { value: "all", label: "Semua Cabang" },
                   { value: "room330", label: "Room 330" },
@@ -586,7 +627,15 @@ export default function ProdukPage() {
               />
             </div>
             {unitProductFilter !== "all" && (
-              <Button variant="ghost" size="sm" onClick={() => setUnitProductFilter("all")} className="text-xs">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setUnitProductFilter("all");
+                  setUnitPage(1);
+                }}
+                className="text-xs"
+              >
                 <X className="h-3.5 w-3.5 mr-1" /> Reset Filter Produk
               </Button>
             )}
@@ -717,6 +766,17 @@ export default function ProdukPage() {
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            meta={unitsMeta}
+            perPage={unitPerPage}
+            itemLabel="unit"
+            isLoading={unitsLoading}
+            onPageChange={setUnitPage}
+            onPerPageChange={(next) => {
+              setUnitPerPage(next);
+              setUnitPage(1);
+            }}
+          />
         </TabsContent>
       </Tabs>
 

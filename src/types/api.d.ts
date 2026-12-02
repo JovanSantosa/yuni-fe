@@ -198,21 +198,30 @@ export interface Banner {
   is_active: boolean;
 }
 
+export interface PaginationMeta {
+  current_page: number;
+  from: number | null;
+  last_page: number;
+  path?: string;
+  per_page: number;
+  to: number | null;
+  total: number;
+}
+
 export interface PaginatedResponse<T> {
   data: T[];
   links?: {
-    first: string;
-    last: string;
+    first: string | null;
+    last: string | null;
     prev: string | null;
     next: string | null;
   };
-  meta?: {
-    current_page: number;
-    from: number;
-    last_page: number;
-    path: string;
-    per_page: number;
-    to: number;
-    total: number;
-  };
+  meta?: PaginationMeta;
+  // Root-level fields returned by Laravel LengthAwarePaginator (response()->json($paginator))
+  current_page?: number;
+  from?: number | null;
+  last_page?: number;
+  per_page?: number;
+  to?: number | null;
+  total?: number;
 }
