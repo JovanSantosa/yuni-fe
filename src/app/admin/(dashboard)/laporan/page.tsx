@@ -1146,6 +1146,11 @@ function ProfitLossPaper({
               amount={data.revenue.installment_fees}
             />
             <PaperAccountRow
+              code="4004"
+              name="Pendapatan Jasa Servis Unit HP"
+              amount={data.revenue.service_revenue ?? 0}
+            />
+            <PaperAccountRow
               code="4900"
               name="Potongan, Diskon & Retur Penjualan"
               amount={data.revenue.discounts_and_returns}

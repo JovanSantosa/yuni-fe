@@ -59,11 +59,12 @@ const SYNCED_TABS_LIST = [
   "12_Mutasi_Cabang & 13_Servis_Unit",
   "14_Pelanggan (inkl. Link Foto + ARC) & 15_Supplier",
   "16_Saldo_Akun_COA, 17_Beban_dan_Modal, 18_Laci_Kas & 19_Jurnal_Umum",
+  "20_Servis_Pelanggan & 21_Servis_Bayar (Servis HP Pelanggan, Modal & Pembayaran)",
 ];
 
 /**
  * Admin settings tab for configuring Google Sheets Service Account sync,
- * testing spreadsheet permissions, and triggering full 20-tab ERP syncs.
+ * testing spreadsheet permissions, and triggering full 22-tab ERP syncs.
  */
 export function GoogleSheetsSettingsTab() {
   const { data: res, mutate, isLoading } = useSWR<{ data: GoogleSheetsStatus }>(
@@ -221,7 +222,7 @@ export function GoogleSheetsSettingsTab() {
                 Integrasi Google Spreadsheet (Service Account)
               </CardTitle>
               <CardDescription className="mt-1">
-                Sinkronkan seluruh data ERP (20 tab detail: Stok IMEI, Penjualan, Laba Rugi, Neraca, Cicilan, Foto ARC, Pembelian PO, dan Jurnal) langsung ke Google Spreadsheet Anda.
+                Sinkronkan seluruh data ERP (22 tab detail: Stok IMEI, Penjualan, Servis HP Pelanggan, Laba Rugi, Neraca, Cicilan, Foto ARC, Pembelian PO, dan Jurnal) langsung ke Google Spreadsheet Anda.
               </CardDescription>
             </div>
             {!isLoading && (

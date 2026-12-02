@@ -187,6 +187,64 @@ export interface Customer {
   notes: string | null;
   sales_count?: number;
   installment_plans_count?: number;
+  service_orders_count?: number;
+}
+
+export type ServiceOrderStatus = "queued" | "in_progress" | "completed" | "picked_up" | "cancelled";
+export type ServicePaymentStatus = "unpaid" | "partial" | "paid";
+export type ServicePaymentMethod = "cash" | "transfer" | "linepay" | "mixed";
+
+export interface ServicePayment {
+  id: number;
+  service_order_id: number;
+  payment_date: string;
+  amount: number | string;
+  payment_method: ServicePaymentMethod;
+  account_id: number;
+  account?: { id: number; code: string; name: string } | null;
+  notes: string | null;
+  created_at?: string;
+}
+
+export interface ServiceOrder {
+  id: number;
+  service_number: string;
+  branch: "room330" | "room281";
+  customer_id: number;
+  customer?: Customer | null;
+  device_type: string;
+  imei_or_sn: string | null;
+  service_description: string;
+  account_security_note: string | null;
+  service_cost: number | string;
+  cost_journaled_amount?: number | string;
+  cost_account_id: number | null;
+  cost_account?: { id: number; code: string; name: string } | null;
+  service_fee: number | string;
+  paid_amount: number | string;
+  remaining_balance?: number;
+  estimated_profit?: number;
+  payment_method: ServicePaymentMethod | null;
+  payment_account_id: number | null;
+  payment_account?: { id: number; code: string; name: string } | null;
+  status: ServiceOrderStatus;
+  payment_status: ServicePaymentStatus;
+  received_at: string;
+  completed_at: string | null;
+  picked_up_at: string | null;
+  notes: string | null;
+  payments?: ServicePayment[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ServiceOrderSummary {
+  active_count: number;
+  unpaid_count: number;
+  total_paid: number;
+  total_cost: number;
+  total_fee: number;
+  net_profit: number;
 }
 
 export interface Banner {

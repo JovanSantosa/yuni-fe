@@ -18,6 +18,7 @@ import {
   Users,
   Wallet,
   BarChart3,
+  Wrench,
 } from "lucide-react";
 
 const navGroups = [
@@ -31,6 +32,7 @@ const navGroups = [
       { href: "/admin/kasir", label: "Kasir (POS)", icon: ShoppingCart },
       { href: "/admin/penjualan", label: "Penjualan & Retur", icon: ReceiptText },
       { href: "/admin/cicilan", label: "Cicilan Toko", icon: CalendarClock },
+      { href: "/admin/servis", label: "Servis Unit HP", icon: Wrench },
     ],
   },
   {

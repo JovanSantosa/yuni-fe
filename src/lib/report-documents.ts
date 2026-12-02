@@ -55,6 +55,7 @@ export interface ProfitLossData {
   revenue: {
     sales: number;
     installment_fees: number;
+    service_revenue?: number;
     discounts_and_returns: number;
     net_revenue: number;
   };
@@ -317,6 +318,12 @@ function buildProfitLossRows(data: ProfitLossData): StatementExportRow[] {
       code: "4200",
       label: "Pendapatan Jasa & Biaya Admin Cicilan",
       amountText: formatAccountingTWD(data.revenue.installment_fees),
+    },
+    {
+      kind: "item",
+      code: "4004",
+      label: "Pendapatan Jasa Servis Unit HP",
+      amountText: formatAccountingTWD(data.revenue.service_revenue ?? 0),
     },
     {
       kind: "item",
