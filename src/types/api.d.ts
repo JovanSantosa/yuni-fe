@@ -247,6 +247,34 @@ export interface ServiceOrderSummary {
   net_profit: number;
 }
 
+export interface ActivityLogItem {
+  id: number;
+  user_id: number | null;
+  actor_name: string;
+  module: string;
+  action: string;
+  subject_type: string | null;
+  subject_id: number | null;
+  subject_label: string | null;
+  branch: string | null;
+  description: string;
+  properties: {
+    old?: Record<string, unknown>;
+    new?: Record<string, unknown>;
+    [key: string]: unknown;
+  } | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
+
+export interface ActivityLogSummary {
+  today_count: number;
+  today_logins: number;
+  total_count: number;
+  retention_months: number;
+}
+
 export interface Banner {
   id: number;
   title: string | null;

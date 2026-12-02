@@ -19,6 +19,7 @@ import {
   Wallet,
   BarChart3,
   Wrench,
+  History,
 } from "lucide-react";
 
 const navGroups = [
@@ -57,6 +58,7 @@ const navGroups = [
     items: [
       { href: "/admin/pengaturan", label: "Pengaturan", icon: Settings },
       { href: "/admin/profil", label: "Profil Akun", icon: User },
+      { href: "/admin/log-aktivitas", label: "Log Aktivitas", icon: History },
     ],
   },
 ];
