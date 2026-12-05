@@ -43,7 +43,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ImeiCameraScanner } from "@/components/admin/ImeiCameraScanner";
 import { TablePagination, extractPaginationMeta } from "@/components/admin/TablePagination";
 import { formatTWD } from "@/components/shared/ProductCard";
-import { formatDateID, formatDateTimeID, toLocalDateInput } from "@/lib/date";
+import { formatDateID, formatDateTimeEN, formatDateTimeID, toLocalDateInput } from "@/lib/date";
 import { useActionLock } from "@/hooks/useActionLock";
 import {
   Check,
@@ -86,6 +86,20 @@ const PAYMENT_STATUS_LABELS: Record<ServicePaymentStatus, string> = {
   unpaid: "Belum Bayar",
   partial: "DP / Sebagian",
   paid: "Lunas",
+};
+
+const RECEIPT_STATUS_LABELS: Record<ServiceOrderStatus, string> = {
+  queued: "Queued",
+  in_progress: "In Progress",
+  completed: "Completed",
+  picked_up: "Picked Up",
+  cancelled: "Cancelled",
+};
+
+const RECEIPT_PAYMENT_STATUS_LABELS: Record<ServicePaymentStatus, string> = {
+  unpaid: "Unpaid",
+  partial: "Partial / DP",
+  paid: "Paid",
 };
 
 const PAYMENT_METHOD_LABELS: Record<ServicePaymentMethod, string> = {
@@ -495,18 +509,18 @@ export default function ServisPage() {
   const copyServiceReceipt = (order: ServiceOrder) => {
     const remaining = Math.max(0, Number(order.service_fee || 0) - Number(order.paid_amount || 0));
     const lines = [
-      `*YUNI COUNTER - TANDA TERIMA SERVIS ${order.service_number}*`,
-      `Cabang: ${getBranchLabel(order.branch)}`,
-      `Tanggal Masuk: ${formatDateTimeID(order.received_at)}`,
-      `Pelanggan: ${order.customer?.name || "-"}${order.customer?.phone ? ` (${order.customer.phone})` : ""}`,
-      `Unit / Tipe: ${order.device_type}${order.imei_or_sn ? ` [${order.imei_or_sn}]` : ""}`,
-      `Keterangan Servis: ${order.service_description}`,
-      `Status: ${STATUS_LABELS[order.status]}`,
+      `*YUNI COUNTER - SERVICE RECEIPT ${order.service_number}*`,
+      `Branch: ${getBranchLabel(order.branch)}`,
+      `Received Date: ${formatDateTimeEN(order.received_at)}`,
+      `Customer: ${order.customer?.name || "-"}${order.customer?.phone ? ` (${order.customer.phone})` : ""}`,
+      `Device / Model: ${order.device_type}${order.imei_or_sn ? ` [${order.imei_or_sn}]` : ""}`,
+      `Service Details: ${order.service_description}`,
+      `Status: ${RECEIPT_STATUS_LABELS[order.status]}`,
       "---",
-      `Biaya Servis: ${formatTWD(Number(order.service_fee || 0))}`,
-      `Sudah Dibayar: ${formatTWD(Number(order.paid_amount || 0))} (${PAYMENT_STATUS_LABELS[order.payment_status]})`,
-      remaining > 0 ? `Sisa Tagihan: ${formatTWD(remaining)}` : null,
-      "Terima kasih atas kepercayaan Anda di Yuni Counter!",
+      `Service Fee: ${formatTWD(Number(order.service_fee || 0))}`,
+      `Paid Amount: ${formatTWD(Number(order.paid_amount || 0))} (${RECEIPT_PAYMENT_STATUS_LABELS[order.payment_status]})`,
+      remaining > 0 ? `Remaining Balance: ${formatTWD(remaining)}` : null,
+      "Thank you for trusting Yuni Counter!",
     ]
       .filter(Boolean)
       .join("\n");
@@ -528,10 +542,10 @@ export default function ServisPage() {
 
     win.document.write(`
       <!doctype html>
-      <html>
+      <html lang="en">
         <head>
           <meta charset="utf-8" />
-          <title>Nota Servis ${esc(order.service_number)}</title>
+          <title>Service Receipt ${esc(order.service_number)}</title>
           <style>
             body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 16px; color: #111; max-width: 320px; margin: 0 auto; }
             h1 { font-size: 15px; margin: 0 0 2px; text-align: center; }
@@ -546,22 +560,22 @@ export default function ServisPage() {
         </head>
         <body>
           <h1>YUNI COUNTER</h1>
-          <div class="sub">Tanda Terima &amp; Nota Servis HP<br/>${esc(getBranchLabel(order.branch))}</div>
+          <div class="sub">Phone Repair &amp; Service Receipt<br/>${esc(getBranchLabel(order.branch))}</div>
           <hr />
-          <div class="row"><span class="lbl">No. Servis</span><span class="val">${esc(order.service_number)}</span></div>
-          <div class="row"><span class="lbl">Tgl Masuk</span><span class="val">${esc(formatDateTimeID(order.received_at))}</span></div>
-          <div class="row"><span class="lbl">Pelanggan</span><span class="val">${esc(order.customer?.name || "-")}</span></div>
-          ${order.customer?.phone ? `<div class="row"><span class="lbl">No. HP</span><span class="val">${esc(order.customer.phone)}</span></div>` : ""}
-          <div class="row"><span class="lbl">Unit / Tipe</span><span class="val">${esc(order.device_type)}</span></div>
+          <div class="row"><span class="lbl">Service No.</span><span class="val">${esc(order.service_number)}</span></div>
+          <div class="row"><span class="lbl">Received Date</span><span class="val">${esc(formatDateTimeEN(order.received_at))}</span></div>
+          <div class="row"><span class="lbl">Customer</span><span class="val">${esc(order.customer?.name || "-")}</span></div>
+          ${order.customer?.phone ? `<div class="row"><span class="lbl">Phone</span><span class="val">${esc(order.customer.phone)}</span></div>` : ""}
+          <div class="row"><span class="lbl">Device / Model</span><span class="val">${esc(order.device_type)}</span></div>
           ${order.imei_or_sn ? `<div class="row"><span class="lbl">IMEI / SN</span><span class="val">${esc(order.imei_or_sn)}</span></div>` : ""}
-          <div class="row"><span class="lbl">Status</span><span class="val">${esc(STATUS_LABELS[order.status])}</span></div>
-          <div class="box"><strong>Keterangan Servis:</strong>\n${esc(order.service_description)}</div>
+          <div class="row"><span class="lbl">Status</span><span class="val">${esc(RECEIPT_STATUS_LABELS[order.status])}</span></div>
+          <div class="box"><strong>Service Details:</strong>\n${esc(order.service_description)}</div>
           <hr />
-          <div class="row"><span class="lbl">Biaya Servis</span><span class="val">${esc(formatTWD(Number(order.service_fee || 0)))}</span></div>
-          <div class="row"><span class="lbl">Dibayar</span><span class="val">${esc(formatTWD(Number(order.paid_amount || 0)))}</span></div>
-          <div class="row"><span class="lbl">Sisa Tagihan</span><span class="val">${esc(formatTWD(remaining))}</span></div>
-          <div class="row"><span class="lbl">Status Bayar</span><span class="val">${esc(PAYMENT_STATUS_LABELS[order.payment_status])}</span></div>
-          <div class="foot">Simpan nota ini sebagai bukti pengambilan unit.<br/>Terima kasih telah mempercayakan servis Anda.</div>
+          <div class="row"><span class="lbl">Service Fee</span><span class="val">${esc(formatTWD(Number(order.service_fee || 0)))}</span></div>
+          <div class="row"><span class="lbl">Paid Amount</span><span class="val">${esc(formatTWD(Number(order.paid_amount || 0)))}</span></div>
+          <div class="row"><span class="lbl">Remaining Balance</span><span class="val">${esc(formatTWD(remaining))}</span></div>
+          <div class="row"><span class="lbl">Payment Status</span><span class="val">${esc(RECEIPT_PAYMENT_STATUS_LABELS[order.payment_status])}</span></div>
+          <div class="foot">Please keep this receipt as proof for device pickup.<br/>Thank you for trusting our repair service.</div>
           <script>window.onload = function(){ window.print(); };</script>
         </body>
       </html>
@@ -1370,24 +1384,24 @@ export default function ServisPage() {
             <div className="space-y-4 pt-2 text-xs">
               <div className="rounded-lg border p-4 space-y-2 bg-muted/20">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">No. Servis</span>
+                  <span className="text-muted-foreground">Service No.</span>
                   <span className="font-mono font-bold">{receiptOrder.service_number}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Cabang / Tanggal</span>
+                  <span className="text-muted-foreground">Branch / Date</span>
                   <span>
-                    {getBranchLabel(receiptOrder.branch)} • {formatDateTimeID(receiptOrder.received_at)}
+                    {getBranchLabel(receiptOrder.branch)} • {formatDateTimeEN(receiptOrder.received_at)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Pelanggan</span>
+                  <span className="text-muted-foreground">Customer</span>
                   <span className="font-medium">
                     {receiptOrder.customer?.name}
                     {receiptOrder.customer?.phone ? ` (${receiptOrder.customer.phone})` : ""}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Tipe Unit</span>
+                  <span className="text-muted-foreground">Device / Model</span>
                   <span className="font-medium">{receiptOrder.device_type}</span>
                 </div>
                 {receiptOrder.imei_or_sn && (
@@ -1397,22 +1411,22 @@ export default function ServisPage() {
                   </div>
                 )}
                 <div className="border-t pt-2">
-                  <p className="text-muted-foreground mb-0.5">Keterangan Servis:</p>
+                  <p className="text-muted-foreground mb-0.5">Service Details:</p>
                   <p className="whitespace-pre-line font-medium">{receiptOrder.service_description}</p>
                 </div>
                 <div className="border-t pt-2 space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Biaya Servis</span>
+                    <span className="text-muted-foreground">Service Fee</span>
                     <span className="font-semibold">{formatTWD(Number(receiptOrder.service_fee || 0))}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Sudah Dibayar</span>
+                    <span className="text-muted-foreground">Paid Amount</span>
                     <span className="text-emerald-500 font-semibold">
                       {formatTWD(Number(receiptOrder.paid_amount || 0))}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Sisa Tagihan</span>
+                    <span className="text-muted-foreground">Remaining Balance</span>
                     <span className="font-bold text-amber-500">
                       {formatTWD(
                         Math.max(0, Number(receiptOrder.service_fee || 0) - Number(receiptOrder.paid_amount || 0))

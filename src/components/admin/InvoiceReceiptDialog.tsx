@@ -10,12 +10,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatTWD } from "@/components/shared/ProductCard";
-import { formatDateID, formatDateTimeID } from "@/lib/date";
+import { formatDateEN, formatDateTimeEN } from "@/lib/date";
 import { useSettings } from "@/hooks/useCoreData";
 import {
   buildUnitIdentifiers,
   buildUnitSpecs,
   downloadReceiptPdf,
+  formatReceiptWarranty,
   getBranchLabel,
   getPaymentMethodLabel,
   getSaleStatusLabel,
@@ -61,9 +62,9 @@ export function InvoiceReceiptDialog({
   const copySummary = () => {
     const lines = [
       `*YUNI COUNTER - INVOICE ${sale.invoice_number}*`,
-      `Cabang: ${branchLabel}`,
-      `Tanggal: ${formatDateTimeID(sale.sale_date)}`,
-      sale.customer ? `Pelanggan: ${sale.customer.name}` : null,
+      `Branch: ${branchLabel}`,
+      `Date: ${formatDateTimeEN(sale.sale_date)}`,
+      sale.customer ? `Customer: ${sale.customer.name}` : null,
       "---",
       ...(sale.items || []).map((item) => {
         const imeis = [item.product_unit?.imei_1, item.product_unit?.imei_2]
@@ -71,23 +72,23 @@ export function InvoiceReceiptDialog({
           .join(" / ");
         const imei = imeis ? ` [IMEI: ${imeis}]` : "";
         const war = item.warranty_until
-          ? ` (Garansi s/d ${formatDateID(item.warranty_until)})`
+          ? ` (Warranty until ${formatDateEN(item.warranty_until)})`
           : "";
         return `• ${item.product?.name || "Item"} x${item.qty}${imei} = ${formatTWD(item.subtotal)}${war}`;
       }),
       Number(sale.discount_amount) > 0
-        ? `Diskon: -${formatTWD(sale.discount_amount)}`
+        ? `Discount: -${formatTWD(sale.discount_amount)}`
         : null,
       Number(sale.trade_in_amount) > 0
-        ? `Tukar Tambah: -${formatTWD(sale.trade_in_amount)}`
+        ? `Trade-In Credit: -${formatTWD(sale.trade_in_amount)}`
         : null,
-      `*Total Tagihan: ${formatTWD(netPayable)}*`,
-      `Dibayar Sekarang: ${formatTWD(sale.paid_amount)} (${getPaymentMethodLabel(sale)})`,
-      tradeInPayout > 0 ? `*Selisih Dibayar Toko ke Pembeli: ${formatTWD(tradeInPayout)}*` : null,
+      `*Total Due: ${formatTWD(netPayable)}*`,
+      `Paid Now: ${formatTWD(sale.paid_amount)} (${getPaymentMethodLabel(sale)})`,
+      tradeInPayout > 0 ? `*Store Payout to Buyer (Downgrade): ${formatTWD(tradeInPayout)}*` : null,
       sale.installment_plan
-        ? `Cicilan Toko: ${sale.installment_plan.tenor_months}x @ ${formatTWD(sale.installment_plan.monthly_amount)}/bln`
+        ? `Store Installment: ${sale.installment_plan.tenor_months}x @ ${formatTWD(sale.installment_plan.monthly_amount)}/mo`
         : null,
-      "Terima kasih telah berbelanja di Yuni Counter Taichung!",
+      "Thank you for shopping at Yuni Counter Taichung!",
     ].filter(Boolean);
 
     navigator.clipboard.writeText(lines.join("\n"));
@@ -141,10 +142,10 @@ export function InvoiceReceiptDialog({
                   YUNI COUNTER
                 </div>
                 <div className="text-[10px] text-zinc-700">
-                  First Square Lt. 3, {branchLabel}, Taichung
+                  First Square 3F, {branchLabel}, Taichung
                 </div>
                 <div className="text-[10px] text-zinc-700">
-                  Telp: {phoneDisplay} | WA: {waDisplay}
+                  Tel: {phoneDisplay} | WA: {waDisplay}
                 </div>
                 <span className="inline-block mt-1.5 px-2 py-0.5 border border-black text-[10px] font-bold tracking-wider">
                   {statusLabel}
@@ -155,41 +156,37 @@ export function InvoiceReceiptDialog({
 
               <div className="space-y-0.5 text-[10.5px]">
                 <div className="flex justify-between gap-2">
-                  <span>No. Struk</span>
+                  <span>Receipt No.</span>
                   <span className="font-bold">{sale.invoice_number}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span>Tanggal</span>
-                  <span className="text-right">{formatDateTimeID(sale.sale_date)}</span>
+                  <span>Date</span>
+                  <span className="text-right">{formatDateTimeEN(sale.sale_date)}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span>Cabang</span>
+                  <span>Branch</span>
                   <span>{branchLabel}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span>Pelanggan</span>
-                  <span className="text-right">{sale.customer?.name || "Umum / Walk-in"}</span>
+                  <span>Customer</span>
+                  <span className="text-right">{sale.customer?.name || "Walk-in Customer"}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span>Pembayaran</span>
+                  <span>Payment</span>
                   <span className="text-right">{getPaymentMethodLabel(sale)}</span>
                 </div>
               </div>
 
               <div className="border-t border-dashed border-zinc-500 my-2.5" />
               <div className="text-[10px] font-bold tracking-wider mb-1.5">
-                DAFTAR ITEM
+                ITEMS
               </div>
 
               <div className="space-y-2">
                 {(sale.items || []).map((item) => {
                   const specs = buildUnitSpecs(item.product_unit);
                   const ids = buildUnitIdentifiers(item.product_unit);
-                  const warranty = item.warranty_until
-                    ? `Garansi ${item.warranty_days}hr s/d ${formatDateID(item.warranty_until)}`
-                    : item.warranty_days > 0
-                    ? `Garansi ${item.warranty_days} hari`
-                    : "Tanpa garansi toko";
+                  const warranty = formatReceiptWarranty(item.warranty_days, item.warranty_until, "long");
 
                   return (
                     <div key={item.id}>
@@ -216,12 +213,12 @@ export function InvoiceReceiptDialog({
                 <>
                   <div className="border-t border-dashed border-zinc-500 my-2.5" />
                   <div className="text-[10px] font-bold tracking-wider mb-1">
-                    TUKAR TAMBAH (TRADE-IN)
+                    TRADE-IN DEVICES
                   </div>
                   {sale.trade_ins.map((ti) => (
                     <div key={ti.id} className="flex justify-between text-[10px]">
                       <span className="truncate pr-2">
-                        {ti.product_unit?.product?.name || "Unit Trade-In"}
+                        {ti.product_unit?.product?.name || "Trade-In Device"}
                       </span>
                       <span className="shrink-0">-{formatTWD(ti.agreed_value)}</span>
                     </div>
@@ -238,27 +235,27 @@ export function InvoiceReceiptDialog({
                 </div>
                 {Number(sale.discount_amount) > 0 && (
                   <div className="flex justify-between">
-                    <span>Diskon</span>
+                    <span>Discount</span>
                     <span>-{formatTWD(sale.discount_amount)}</span>
                   </div>
                 )}
                 {Number(sale.trade_in_amount) > 0 && (
                   <div className="flex justify-between">
-                    <span>Potongan Trade-In</span>
+                    <span>Trade-In Credit</span>
                     <span>-{formatTWD(sale.trade_in_amount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[13px] font-bold pt-1">
-                  <span>TOTAL TAGIHAN</span>
+                  <span>TOTAL DUE</span>
                   <span>{formatTWD(netPayable)}</span>
                 </div>
                 <div className="flex justify-between font-bold">
-                  <span>Dibayar Sekarang</span>
+                  <span>Paid Now</span>
                   <span>{formatTWD(sale.paid_amount)}</span>
                 </div>
                 {tradeInPayout > 0 && (
                   <div className="flex justify-between font-bold text-amber-700">
-                    <span>Dibayar Toko (Downgrade)</span>
+                    <span>Store Payout (Downgrade)</span>
                     <span>{formatTWD(tradeInPayout)}</span>
                   </div>
                 )}
@@ -268,21 +265,21 @@ export function InvoiceReceiptDialog({
                 <>
                   <div className="border-t border-dashed border-zinc-500 my-2.5" />
                   <div className="border border-dashed border-black p-2 space-y-0.5 text-[10px]">
-                    <div className="font-bold">SKEMA CICILAN TOKO</div>
+                    <div className="font-bold">INSTALLMENT PLAN</div>
                     <div className="flex justify-between">
-                      <span>DP Dibayar</span>
+                      <span>Down Payment (DP)</span>
                       <span>{formatTWD(sale.installment_plan.dp_amount)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Biaya Admin/Bunga</span>
+                      <span>Admin / Interest Fee</span>
                       <span>{formatTWD(sale.installment_plan.admin_fee)}</span>
                     </div>
                     <div className="flex justify-between font-bold">
-                      <span>Total Piutang</span>
+                      <span>Total Receivable</span>
                       <span>{formatTWD(sale.installment_plan.total_receivable)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Angsuran</span>
+                      <span>Installment</span>
                       <span>
                         {sale.installment_plan.tenor_months}x @{" "}
                         {formatTWD(sale.installment_plan.monthly_amount)}
@@ -290,8 +287,8 @@ export function InvoiceReceiptDialog({
                     </div>
                     {sale.installment_plan.next_due_date && (
                       <div className="flex justify-between">
-                        <span>Jatuh Tempo</span>
-                        <span>{formatDateID(sale.installment_plan.next_due_date)}</span>
+                        <span>Next Due Date</span>
+                        <span>{formatDateEN(sale.installment_plan.next_due_date)}</span>
                       </div>
                     )}
                   </div>
@@ -300,9 +297,9 @@ export function InvoiceReceiptDialog({
 
               <div className="border-t border-dashed border-zinc-500 my-2.5" />
               <div className="text-center text-[9.5px] text-zinc-700 space-y-1">
-                <p>Simpan struk ini sebagai bukti sah pembelian &amp; klaim garansi toko.</p>
+                <p>Keep this receipt as proof of purchase &amp; store warranty claim.</p>
                 <p className="font-bold text-black">
-                  *** TERIMA KASIH ATAS KUNJUNGAN ANDA ***
+                  *** THANK YOU FOR YOUR VISIT ***
                 </p>
               </div>
             </div>
@@ -315,15 +312,15 @@ export function InvoiceReceiptDialog({
                     YUNI COUNTER
                   </h3>
                   <p className="text-[11px] text-zinc-600">
-                    First Square (Asean Square Pyramid) Lt. 3, {branchLabel}, Taichung
+                    First Square (Asean Square Pyramid) 3F, {branchLabel}, Taichung
                   </p>
                   <p className="text-[11px] text-zinc-600">
-                    Telp: {phoneDisplay} • WA: {waDisplay}
+                    Tel: {phoneDisplay} • WA: {waDisplay}
                   </p>
                 </div>
                 <div className="text-right">
                   <div className="text-sm font-extrabold text-red-600 tracking-wider">
-                    NOTA PENJUALAN
+                    SALES INVOICE
                   </div>
                   <div className="font-mono font-bold text-xs">{sale.invoice_number}</div>
                   <span className="inline-block mt-1 px-2 py-0.5 rounded-full border border-zinc-900 text-[10px] font-bold">
@@ -335,27 +332,27 @@ export function InvoiceReceiptDialog({
               <div className="grid sm:grid-cols-2 gap-3 text-[11px]">
                 <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 space-y-1">
                   <div className="text-[10px] font-semibold uppercase text-zinc-500">
-                    Pelanggan
+                    Customer
                   </div>
                   <div className="flex justify-between">
-                    <span>Nama</span>
-                    <span className="font-semibold">{sale.customer?.name || "Umum / Walk-in"}</span>
+                    <span>Name</span>
+                    <span className="font-semibold">{sale.customer?.name || "Walk-in Customer"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>No. HP / WA</span>
+                    <span>Phone / WA</span>
                     <span>{sale.customer?.whatsapp || sale.customer?.phone || "-"}</span>
                   </div>
                 </div>
                 <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 space-y-1">
                   <div className="text-[10px] font-semibold uppercase text-zinc-500">
-                    Transaksi
+                    Transaction
                   </div>
                   <div className="flex justify-between">
-                    <span>Tanggal</span>
-                    <span>{formatDateTimeID(sale.sale_date)}</span>
+                    <span>Date</span>
+                    <span>{formatDateTimeEN(sale.sale_date)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Metode</span>
+                    <span>Method</span>
                     <span>{getPaymentMethodLabel(sale)}</span>
                   </div>
                 </div>
@@ -366,8 +363,8 @@ export function InvoiceReceiptDialog({
                   <thead>
                     <tr className="bg-zinc-900 text-white">
                       <th className="py-1.5 px-2 text-center w-8">No</th>
-                      <th className="py-1.5 px-2 text-left">Produk &amp; IMEI / SN</th>
-                      <th className="py-1.5 px-2 text-left">Garansi</th>
+                      <th className="py-1.5 px-2 text-left">Product &amp; IMEI / SN</th>
+                      <th className="py-1.5 px-2 text-left">Warranty</th>
                       <th className="py-1.5 px-2 text-center w-10">Qty</th>
                       <th className="py-1.5 px-2 text-right">Subtotal</th>
                     </tr>
@@ -376,11 +373,7 @@ export function InvoiceReceiptDialog({
                     {(sale.items || []).map((item, idx) => {
                       const specs = buildUnitSpecs(item.product_unit);
                       const ids = buildUnitIdentifiers(item.product_unit);
-                      const warranty = item.warranty_until
-                        ? `${item.warranty_days} hr (s/d ${formatDateID(item.warranty_until)})`
-                        : item.warranty_days > 0
-                        ? `${item.warranty_days} hr`
-                        : "-";
+                      const warranty = formatReceiptWarranty(item.warranty_days, item.warranty_until, "short");
                       return (
                         <tr key={item.id} className="border-b border-zinc-200">
                           <td className="py-2 px-2 text-center">{idx + 1}</td>
@@ -407,11 +400,11 @@ export function InvoiceReceiptDialog({
                 <div className="space-y-2">
                   {sale.trade_ins && sale.trade_ins.length > 0 && (
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 space-y-1">
-                      <div className="font-bold">Unit Tukar Tambah (Trade-In)</div>
+                      <div className="font-bold">Trade-In Devices</div>
                       {sale.trade_ins.map((ti) => (
                         <div key={ti.id} className="flex justify-between gap-2">
                           <span className="truncate">
-                            {ti.product_unit?.product?.name || "Unit Trade-In"}
+                            {ti.product_unit?.product?.name || "Trade-In Device"}
                             {ti.product_unit?.imei_1 ? ` (${ti.product_unit.imei_1})` : ""}
                           </span>
                           <span className="font-semibold shrink-0">
@@ -423,27 +416,27 @@ export function InvoiceReceiptDialog({
                   )}
                   {sale.installment_plan && (
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 space-y-0.5">
-                      <div className="font-bold">Rincian Cicilan Toko</div>
+                      <div className="font-bold">Store Installment Plan</div>
                       <div className="flex justify-between">
-                        <span>Biaya Admin/Bunga</span>
+                        <span>Admin / Interest Fee</span>
                         <span>{formatTWD(sale.installment_plan.admin_fee)}</span>
                       </div>
                       <div className="flex justify-between font-bold">
-                        <span>Sisa Piutang</span>
+                        <span>Remaining Balance</span>
                         <span>{formatTWD(sale.installment_plan.total_receivable)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>Angsuran</span>
+                        <span>Installment</span>
                         <span>
                           {sale.installment_plan.tenor_months}× @{" "}
-                          {formatTWD(sale.installment_plan.monthly_amount)}/bln
+                          {formatTWD(sale.installment_plan.monthly_amount)}/mo
                         </span>
                       </div>
                     </div>
                   )}
                   {sale.notes && (
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5">
-                      <span className="font-bold">Catatan: </span>
+                      <span className="font-bold">Notes: </span>
                       <span>{sale.notes}</span>
                     </div>
                   )}
@@ -455,27 +448,27 @@ export function InvoiceReceiptDialog({
                   </div>
                   {Number(sale.discount_amount) > 0 && (
                     <div className="flex justify-between text-orange-700">
-                      <span>Diskon</span>
+                      <span>Discount</span>
                       <span>-{formatTWD(sale.discount_amount)}</span>
                     </div>
                   )}
                   {Number(sale.trade_in_amount) > 0 && (
                     <div className="flex justify-between text-blue-700">
-                      <span>Tukar Tambah</span>
+                      <span>Trade-In Credit</span>
                       <span>-{formatTWD(sale.trade_in_amount)}</span>
                     </div>
                   )}
                   <div className="flex justify-between font-extrabold text-sm border-t border-zinc-200 pt-1.5">
-                    <span>Total Tagihan</span>
+                    <span>Total Due</span>
                     <span>{formatTWD(netPayable)}</span>
                   </div>
                   <div className="flex justify-between font-semibold">
-                    <span>Dibayar Saat Ini</span>
+                    <span>Paid Now</span>
                     <span>{formatTWD(sale.paid_amount)}</span>
                   </div>
                   {tradeInPayout > 0 && (
                     <div className="flex justify-between font-bold text-amber-700 pt-0.5">
-                      <span>Selisih Dibayar Toko ke Pembeli</span>
+                      <span>Store Payout to Buyer (Downgrade)</span>
                       <span>{formatTWD(tradeInPayout)}</span>
                     </div>
                   )}

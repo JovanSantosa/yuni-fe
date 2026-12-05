@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { formatTWD } from "@/components/shared/ProductCard";
-import { formatDateID, formatDateTimeID } from "@/lib/date";
+import { formatDateEN, formatDateTimeEN } from "@/lib/date";
 
 export type ReceiptPrintFormat = "thermal" | "invoice";
 
@@ -82,16 +82,16 @@ export function getBranchLabel(branch: string): string {
 }
 
 export function getPaymentMethodLabel(sale: ReceiptSaleData): string {
-  if (sale.payment_type === "installment") return "Cicilan Toko";
+  if (sale.payment_type === "installment") return "Store Installment";
   switch (sale.payment_method) {
     case "cash":
-      return "Tunai (Cash TWD)";
+      return "Cash (TWD)";
     case "transfer":
-      return "Transfer Bank";
+      return "Bank Transfer";
     case "linepay":
       return "Line Pay / QR";
     case "mixed":
-      return "Campuran";
+      return "Mixed Payment";
     default:
       return sale.payment_method.toUpperCase();
   }
@@ -103,15 +103,31 @@ export function getTradeInPayout(sale: ReceiptSaleData): number {
 
 export function getSaleStatusLabel(sale: ReceiptSaleData): string {
   if (sale.status === "partial_refund") {
-    return "SEBAGIAN RETUR";
+    return "PARTIAL REFUND";
   }
   if (sale.status && sale.status !== "completed") {
     return sale.status.toUpperCase();
   }
   if (getTradeInPayout(sale) > 0) {
-    return "LUNAS (DOWNGRADE)";
+    return "PAID (DOWNGRADE)";
   }
-  return sale.payment_type === "installment" ? "DP CICILAN" : "LUNAS";
+  return sale.payment_type === "installment" ? "INSTALLMENT DP" : "PAID";
+}
+
+export function formatReceiptWarranty(
+  warrantyDays: number,
+  warrantyUntil: string | null,
+  style: "long" | "short" = "long"
+): string {
+  if (warrantyUntil) {
+    return style === "long"
+      ? `${warrantyDays}-day warranty until ${formatDateEN(warrantyUntil)}`
+      : `${warrantyDays} days (until ${formatDateEN(warrantyUntil)})`;
+  }
+  if (warrantyDays > 0) {
+    return style === "long" ? `${warrantyDays}-day store warranty` : `${warrantyDays} days`;
+  }
+  return style === "long" ? "No store warranty" : "-";
 }
 
 export function buildUnitSpecs(
@@ -156,11 +172,7 @@ function buildThermalHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     .map((item) => {
       const specs = buildUnitSpecs(item.product_unit);
       const ids = buildUnitIdentifiers(item.product_unit);
-      const warranty = item.warranty_until
-        ? `Garansi ${item.warranty_days}hr s/d ${formatDateID(item.warranty_until)}`
-        : item.warranty_days > 0
-        ? `Garansi ${item.warranty_days} hari`
-        : "Tanpa garansi toko";
+      const warranty = formatReceiptWarranty(item.warranty_days, item.warranty_until, "long");
 
       return `
         <div class="item">
@@ -181,10 +193,10 @@ function buildThermalHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     sale.trade_ins && sale.trade_ins.length > 0
       ? `
         <div class="dash"></div>
-        <div class="section-title">TUKAR TAMBAH (TRADE-IN)</div>
+        <div class="section-title">TRADE-IN DEVICES</div>
         ${sale.trade_ins
           .map((ti) => {
-            const name = ti.product_unit?.product?.name || "Unit Trade-In";
+            const name = ti.product_unit?.product?.name || "Trade-In Device";
             const imei = [ti.product_unit?.imei_1, ti.product_unit?.imei_2]
               .filter(Boolean)
               .join(" / ");
@@ -203,14 +215,14 @@ function buildThermalHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     ? `
       <div class="dash"></div>
       <div class="box">
-        <div class="section-title">SKEMA CICILAN TOKO</div>
-        <div class="row small"><span>DP Dibayar</span><span>${escapeHtml(formatTWD(sale.installment_plan.dp_amount))}</span></div>
-        <div class="row small"><span>Biaya Admin/Bunga</span><span>${escapeHtml(formatTWD(sale.installment_plan.admin_fee))}</span></div>
-        <div class="row small bold"><span>Total Piutang</span><span>${escapeHtml(formatTWD(sale.installment_plan.total_receivable))}</span></div>
-        <div class="row small"><span>Tenor & Angsuran</span><span>${sale.installment_plan.tenor_months}x @ ${escapeHtml(formatTWD(sale.installment_plan.monthly_amount))}</span></div>
+        <div class="section-title">INSTALLMENT PLAN</div>
+        <div class="row small"><span>Down Payment (DP)</span><span>${escapeHtml(formatTWD(sale.installment_plan.dp_amount))}</span></div>
+        <div class="row small"><span>Admin / Interest Fee</span><span>${escapeHtml(formatTWD(sale.installment_plan.admin_fee))}</span></div>
+        <div class="row small bold"><span>Total Receivable</span><span>${escapeHtml(formatTWD(sale.installment_plan.total_receivable))}</span></div>
+        <div class="row small"><span>Term &amp; Monthly</span><span>${sale.installment_plan.tenor_months}x @ ${escapeHtml(formatTWD(sale.installment_plan.monthly_amount))}</span></div>
         ${
           sale.installment_plan.next_due_date
-            ? `<div class="row small"><span>Jatuh Tempo</span><span>${escapeHtml(formatDateID(sale.installment_plan.next_due_date))}</span></div>`
+            ? `<div class="row small"><span>Next Due Date</span><span>${escapeHtml(formatDateEN(sale.installment_plan.next_due_date))}</span></div>`
             : ""
         }
       </div>
@@ -218,10 +230,10 @@ function buildThermalHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     : "";
 
   return `<!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Struk ${escapeHtml(sale.invoice_number)}</title>
+  <title>Receipt ${escapeHtml(sale.invoice_number)}</title>
   <style>
     @page {
       size: 80mm auto;
@@ -352,25 +364,25 @@ function buildThermalHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
 <body>
   <div class="center">
     <div class="store-name">YUNI COUNTER</div>
-    <div class="store-sub">First Square Lt. 3, ${escapeHtml(branchLabel)}, Taichung</div>
-    <div class="store-sub">Telp: ${escapeHtml(phone)} | WA: ${escapeHtml(whatsapp)}</div>
+    <div class="store-sub">First Square 3F, ${escapeHtml(branchLabel)}, Taichung</div>
+    <div class="store-sub">Tel: ${escapeHtml(phone)} | WA: ${escapeHtml(whatsapp)}</div>
     <div class="badge">${escapeHtml(statusLabel)}</div>
   </div>
 
   <div class="dash"></div>
 
   <div class="meta">
-    <div class="row"><span>No. Struk</span><span class="bold">${escapeHtml(sale.invoice_number)}</span></div>
-    <div class="row"><span>Tanggal</span><span>${escapeHtml(formatDateTimeID(sale.sale_date))}</span></div>
-    <div class="row"><span>Cabang</span><span>${escapeHtml(branchLabel)}</span></div>
-    <div class="row"><span>Pelanggan</span><span>${escapeHtml(sale.customer?.name || "Umum / Walk-in")}</span></div>
-    ${sale.customer?.phone ? `<div class="row"><span>Kontak</span><span>${escapeHtml(sale.customer.phone)}</span></div>` : ""}
-    <div class="row"><span>Pembayaran</span><span>${escapeHtml(getPaymentMethodLabel(sale))}</span></div>
-    ${sale.account?.name ? `<div class="row"><span>Akun Kas</span><span>${escapeHtml(sale.account.name)}</span></div>` : ""}
+    <div class="row"><span>Receipt No.</span><span class="bold">${escapeHtml(sale.invoice_number)}</span></div>
+    <div class="row"><span>Date</span><span>${escapeHtml(formatDateTimeEN(sale.sale_date))}</span></div>
+    <div class="row"><span>Branch</span><span>${escapeHtml(branchLabel)}</span></div>
+    <div class="row"><span>Customer</span><span>${escapeHtml(sale.customer?.name || "Walk-in Customer")}</span></div>
+    ${sale.customer?.phone ? `<div class="row"><span>Phone</span><span>${escapeHtml(sale.customer.phone)}</span></div>` : ""}
+    <div class="row"><span>Payment</span><span>${escapeHtml(getPaymentMethodLabel(sale))}</span></div>
+    ${sale.account?.name ? `<div class="row"><span>Account</span><span>${escapeHtml(sale.account.name)}</span></div>` : ""}
   </div>
 
   <div class="dash"></div>
-  <div class="section-title">DAFTAR ITEM</div>
+  <div class="section-title">ITEMS</div>
   ${itemsHtml}
   ${tradeInsHtml}
 
@@ -380,31 +392,31 @@ function buildThermalHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     <div class="row"><span>Subtotal</span><span>${escapeHtml(formatTWD(sale.subtotal))}</span></div>
     ${
       Number(sale.discount_amount) > 0
-        ? `<div class="row"><span>Diskon</span><span>-${escapeHtml(formatTWD(sale.discount_amount))}</span></div>`
+        ? `<div class="row"><span>Discount</span><span>-${escapeHtml(formatTWD(sale.discount_amount))}</span></div>`
         : ""
     }
     ${
       Number(sale.trade_in_amount) > 0
-        ? `<div class="row"><span>Potongan Trade-In</span><span>-${escapeHtml(formatTWD(sale.trade_in_amount))}</span></div>`
+        ? `<div class="row"><span>Trade-In Credit</span><span>-${escapeHtml(formatTWD(sale.trade_in_amount))}</span></div>`
         : ""
     }
-    <div class="row total-row"><span>TOTAL TAGIHAN</span><span>${escapeHtml(formatTWD(netPayable))}</span></div>
-    <div class="row bold"><span>Dibayar Sekarang</span><span>${escapeHtml(formatTWD(sale.paid_amount))}</span></div>
+    <div class="row total-row"><span>TOTAL DUE</span><span>${escapeHtml(formatTWD(netPayable))}</span></div>
+    <div class="row bold"><span>Paid Now</span><span>${escapeHtml(formatTWD(sale.paid_amount))}</span></div>
     ${
       tradeInPayout > 0
-        ? `<div class="row bold"><span>Dibayar Toko (Downgrade)</span><span>${escapeHtml(formatTWD(tradeInPayout))}</span></div>`
+        ? `<div class="row bold"><span>Store Payout (Downgrade)</span><span>${escapeHtml(formatTWD(tradeInPayout))}</span></div>`
         : ""
     }
   </div>
 
   ${installmentHtml}
-  ${sale.notes ? `<div class="dash"></div><div class="notes"><span class="bold">Catatan:</span> ${escapeHtml(sale.notes)}</div>` : ""}
+  ${sale.notes ? `<div class="dash"></div><div class="notes"><span class="bold">Notes:</span> ${escapeHtml(sale.notes)}</div>` : ""}
 
   <div class="dash"></div>
   <div class="footer">
-    <div>Simpan struk ini sebagai bukti sah pembelian &amp; klaim garansi toko.</div>
-    <div>Garansi batal jika segel rusak, jatuh, terkena cairan, atau modifikasi software.</div>
-    <div class="footer-thanks">*** TERIMA KASIH ATAS KUNJUNGAN ANDA ***</div>
+    <div>Keep this receipt as proof of purchase &amp; store warranty claim.</div>
+    <div>Warranty is void if seal is broken, dropped, liquid-damaged, or software-modified.</div>
+    <div class="footer-thanks">*** THANK YOU FOR YOUR VISIT ***</div>
   </div>
 </body>
 </html>`;
@@ -425,11 +437,7 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     .map((item, idx) => {
       const specs = buildUnitSpecs(item.product_unit);
       const ids = buildUnitIdentifiers(item.product_unit);
-      const warranty = item.warranty_until
-        ? `${item.warranty_days} hari (s/d ${formatDateID(item.warranty_until)})`
-        : item.warranty_days > 0
-        ? `${item.warranty_days} hari`
-        : "-";
+      const warranty = formatReceiptWarranty(item.warranty_days, item.warranty_until, "short");
 
       return `
         <tr>
@@ -452,10 +460,10 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     sale.trade_ins && sale.trade_ins.length > 0
       ? `
       <div class="sub-box">
-        <div class="box-title">Rincian Unit Tukar Tambah (Trade-In)</div>
+        <div class="box-title">Trade-In Device Details</div>
         ${sale.trade_ins
           .map((ti) => {
-            const name = ti.product_unit?.product?.name || "Unit Trade-In";
+            const name = ti.product_unit?.product?.name || "Trade-In Device";
             const imei = [ti.product_unit?.imei_1, ti.product_unit?.imei_2]
               .filter(Boolean)
               .join(" / ");
@@ -469,14 +477,14 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
   const installmentBoxHtml = sale.installment_plan
     ? `
       <div class="sub-box">
-        <div class="box-title">Skema Pembayaran Cicilan Toko</div>
-        <div class="line"><span>DP Dibayar</span><span>${escapeHtml(formatTWD(sale.installment_plan.dp_amount))}</span></div>
-        <div class="line"><span>Biaya Admin / Bunga</span><span>${escapeHtml(formatTWD(sale.installment_plan.admin_fee))}</span></div>
-        <div class="line bold"><span>Total Sisa Piutang</span><span>${escapeHtml(formatTWD(sale.installment_plan.total_receivable))}</span></div>
-        <div class="line"><span>Angsuran Bulanan</span><span>${sale.installment_plan.tenor_months}× @ ${escapeHtml(formatTWD(sale.installment_plan.monthly_amount))}/bln</span></div>
+        <div class="box-title">Store Installment Plan</div>
+        <div class="line"><span>Down Payment (DP)</span><span>${escapeHtml(formatTWD(sale.installment_plan.dp_amount))}</span></div>
+        <div class="line"><span>Admin / Interest Fee</span><span>${escapeHtml(formatTWD(sale.installment_plan.admin_fee))}</span></div>
+        <div class="line bold"><span>Total Receivable</span><span>${escapeHtml(formatTWD(sale.installment_plan.total_receivable))}</span></div>
+        <div class="line"><span>Monthly Installment</span><span>${sale.installment_plan.tenor_months}× @ ${escapeHtml(formatTWD(sale.installment_plan.monthly_amount))}/mo</span></div>
         ${
           sale.installment_plan.next_due_date
-            ? `<div class="line"><span>Jatuh Tempo Berikutnya</span><span>${escapeHtml(formatDateID(sale.installment_plan.next_due_date))}</span></div>`
+            ? `<div class="line"><span>Next Due Date</span><span>${escapeHtml(formatDateEN(sale.installment_plan.next_due_date))}</span></div>`
             : ""
         }
       </div>
@@ -484,10 +492,10 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     : "";
 
   return `<!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Nota ${escapeHtml(sale.invoice_number)}</title>
+  <title>Invoice ${escapeHtml(sale.invoice_number)}</title>
   <style>
     @page {
       size: A4 portrait;
@@ -679,11 +687,11 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
   <div class="header">
     <div>
       <div class="brand">YUNI COUNTER</div>
-      <div class="brand-sub">First Square (Asean Square Pyramid) Lt. 3, ${escapeHtml(branchLabel)}, Taichung, Taiwan</div>
-      <div class="brand-sub">Telp: ${escapeHtml(phone)} &bull; WhatsApp: ${escapeHtml(whatsapp)}</div>
+      <div class="brand-sub">First Square (Asean Square Pyramid) 3F, ${escapeHtml(branchLabel)}, Taichung, Taiwan</div>
+      <div class="brand-sub">Tel: ${escapeHtml(phone)} &bull; WhatsApp: ${escapeHtml(whatsapp)}</div>
     </div>
     <div class="inv-block">
-      <div class="inv-title">NOTA PENJUALAN</div>
+      <div class="inv-title">SALES INVOICE</div>
       <div class="inv-num">${escapeHtml(sale.invoice_number)}</div>
       <div class="status-pill">${escapeHtml(statusLabel)}</div>
     </div>
@@ -691,16 +699,16 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
 
   <div class="meta-grid">
     <div class="meta-card">
-      <h4>Informasi Pelanggan</h4>
-      <div class="meta-line"><span>Nama</span><span class="bold">${escapeHtml(sale.customer?.name || "Umum / Walk-in")}</span></div>
-      <div class="meta-line"><span>No. HP / WA</span><span>${escapeHtml(sale.customer?.whatsapp || sale.customer?.phone || "-")}</span></div>
+      <h4>Customer Information</h4>
+      <div class="meta-line"><span>Name</span><span class="bold">${escapeHtml(sale.customer?.name || "Walk-in Customer")}</span></div>
+      <div class="meta-line"><span>Phone / WA</span><span>${escapeHtml(sale.customer?.whatsapp || sale.customer?.phone || "-")}</span></div>
     </div>
     <div class="meta-card">
-      <h4>Detail Transaksi</h4>
-      <div class="meta-line"><span>Tanggal</span><span>${escapeHtml(formatDateTimeID(sale.sale_date))}</span></div>
-      <div class="meta-line"><span>Cabang</span><span>${escapeHtml(branchLabel)}</span></div>
-      <div class="meta-line"><span>Metode</span><span>${escapeHtml(getPaymentMethodLabel(sale))}</span></div>
-      ${sale.account?.name ? `<div class="meta-line"><span>Akun Kas</span><span>${escapeHtml(sale.account.name)}</span></div>` : ""}
+      <h4>Transaction Details</h4>
+      <div class="meta-line"><span>Date</span><span>${escapeHtml(formatDateTimeEN(sale.sale_date))}</span></div>
+      <div class="meta-line"><span>Branch</span><span>${escapeHtml(branchLabel)}</span></div>
+      <div class="meta-line"><span>Payment Method</span><span>${escapeHtml(getPaymentMethodLabel(sale))}</span></div>
+      ${sale.account?.name ? `<div class="meta-line"><span>Account</span><span>${escapeHtml(sale.account.name)}</span></div>` : ""}
     </div>
   </div>
 
@@ -708,10 +716,10 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     <thead>
       <tr>
         <th class="num">No</th>
-        <th>Produk &amp; Nomor Seri / IMEI</th>
-        <th>Garansi Toko</th>
+        <th>Product &amp; Serial / IMEI</th>
+        <th>Store Warranty</th>
         <th class="num">Qty</th>
-        <th class="right">Harga</th>
+        <th class="right">Price</th>
         <th class="right">Subtotal</th>
       </tr>
     </thead>
@@ -726,7 +734,7 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
       ${installmentBoxHtml}
       ${
         sale.notes
-          ? `<div class="sub-box"><div class="box-title">Catatan Transaksi</div><div style="font-size:11px;">${escapeHtml(sale.notes)}</div></div>`
+          ? `<div class="sub-box"><div class="box-title">Transaction Notes</div><div style="font-size:11px;">${escapeHtml(sale.notes)}</div></div>`
           : ""
       }
     </div>
@@ -734,25 +742,25 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
       <div class="line"><span>Subtotal</span><span>${escapeHtml(formatTWD(sale.subtotal))}</span></div>
       ${
         Number(sale.discount_amount) > 0
-          ? `<div class="line" style="color:#c2410c;"><span>Diskon</span><span>-${escapeHtml(formatTWD(sale.discount_amount))}</span></div>`
+          ? `<div class="line" style="color:#c2410c;"><span>Discount</span><span>-${escapeHtml(formatTWD(sale.discount_amount))}</span></div>`
           : ""
       }
       ${
         Number(sale.trade_in_amount) > 0
-          ? `<div class="line" style="color:#1d4ed8;"><span>Potongan Tukar Tambah</span><span>-${escapeHtml(formatTWD(sale.trade_in_amount))}</span></div>`
+          ? `<div class="line" style="color:#1d4ed8;"><span>Trade-In Credit</span><span>-${escapeHtml(formatTWD(sale.trade_in_amount))}</span></div>`
           : ""
       }
       <div class="total-final">
-        <span>Total Tagihan</span>
+        <span>Total Due</span>
         <span>${escapeHtml(formatTWD(netPayable))}</span>
       </div>
       <div class="line bold" style="margin-top:6px;">
-        <span>Dibayar Saat Ini</span>
+        <span>Paid Now</span>
         <span>${escapeHtml(formatTWD(sale.paid_amount))}</span>
       </div>
       ${
         tradeInPayout > 0
-          ? `<div class="line bold" style="margin-top:4px;color:#b45309;"><span>Selisih Dibayar Toko ke Pembeli</span><span>${escapeHtml(formatTWD(tradeInPayout))}</span></div>`
+          ? `<div class="line bold" style="margin-top:4px;color:#b45309;"><span>Store Payout to Buyer (Downgrade)</span><span>${escapeHtml(formatTWD(tradeInPayout))}</span></div>`
           : ""
       }
     </div>
@@ -760,19 +768,19 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
 
   <div class="signatures">
     <div>
-      <div>Penerima / Pembeli</div>
+      <div>Customer / Recipient</div>
       <div class="sig-space"></div>
-      <div class="bold">${escapeHtml(sale.customer?.name || "Pelanggan")}</div>
+      <div class="bold">${escapeHtml(sale.customer?.name || "Customer")}</div>
     </div>
     <div>
-      <div>Hormat Kami,</div>
+      <div>Authorized Signature,</div>
       <div class="sig-space"></div>
       <div class="bold">Yuni Counter (${escapeHtml(branchLabel)})</div>
     </div>
   </div>
 
   <div class="terms">
-    <strong>Syarat &amp; Ketentuan Garansi Toko:</strong> Nota ini adalah bukti sah transaksi dan klaim garansi sesuai durasi masing-masing unit. Garansi tidak berlaku apabila segel toko rusak/lepas, perangkat terkena cairan, jatuh/retak fisik, LCD bergaris akibat pemakaian, atau kesalahan modifikasi software/jailbreak.
+    <strong>Store Warranty Terms &amp; Conditions:</strong> This invoice serves as valid proof of purchase and store warranty claim for the specified duration per unit. Warranty is void if the store seal is broken/removed, or in case of liquid damage, drops/cracks, screen lines caused by usage, or unauthorized software modification/jailbreak.
   </div>
 </body>
 </html>`;
@@ -869,16 +877,16 @@ export function downloadReceiptPdf(
   doc.setFontSize(9);
   doc.setTextColor(75, 85, 99);
   doc.text(
-    `First Square Lt. 3, ${branchLabel}, Taichung, Taiwan`,
+    `First Square 3F, ${branchLabel}, Taichung, Taiwan`,
     14,
     26
   );
-  doc.text(`Telp: ${phone} | WhatsApp: ${whatsapp}`, 14, 30.5);
+  doc.text(`Tel: ${phone} | WhatsApp: ${whatsapp}`, 14, 30.5);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.setTextColor(220, 38, 38);
-  doc.text("NOTA PENJUALAN", 196, 20, { align: "right" });
+  doc.text("SALES INVOICE", 196, 20, { align: "right" });
 
   doc.setFont("courier", "bold");
   doc.setFontSize(10.5);
@@ -896,14 +904,14 @@ export function downloadReceiptPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(17, 24, 39);
-  doc.text(`Pelanggan : ${sale.customer?.name || "Umum / Walk-in"}`, 14, 41);
+  doc.text(`Customer : ${sale.customer?.name || "Walk-in Customer"}`, 14, 41);
   doc.text(
-    `Kontak    : ${sale.customer?.whatsapp || sale.customer?.phone || "-"}`,
+    `Contact  : ${sale.customer?.whatsapp || sale.customer?.phone || "-"}`,
     14,
     46
   );
-  doc.text(`Tanggal   : ${formatDateTimeID(sale.sale_date)}`, 115, 41);
-  doc.text(`Metode    : ${getPaymentMethodLabel(sale)}`, 115, 46);
+  doc.text(`Date     : ${formatDateTimeEN(sale.sale_date)}`, 115, 41);
+  doc.text(`Payment  : ${getPaymentMethodLabel(sale)}`, 115, 46);
 
   const tableRows = (sale.items || []).map((item, idx) => {
     const specs = buildUnitSpecs(item.product_unit);
@@ -912,9 +920,9 @@ export function downloadReceiptPdf(
       .filter(Boolean)
       .join("\n");
     const warranty = item.warranty_until
-      ? `${item.warranty_days} hr\n(${formatDateID(item.warranty_until)})`
+      ? `${item.warranty_days} days\n(${formatDateEN(item.warranty_until)})`
       : item.warranty_days > 0
-      ? `${item.warranty_days} hr`
+      ? `${item.warranty_days} days`
       : "-";
 
     return [
@@ -929,7 +937,7 @@ export function downloadReceiptPdf(
 
   autoTable(doc, {
     startY: 52,
-    head: [["No", "Produk & IMEI / SN", "Garansi", "Qty", "Harga", "Subtotal"]],
+    head: [["No", "Product & IMEI / SN", "Warranty", "Qty", "Price", "Subtotal"]],
     body: tableRows,
     theme: "grid",
     styles: {
@@ -961,12 +969,12 @@ export function downloadReceiptPdf(
   if (sale.trade_ins && sale.trade_ins.length > 0) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
-    doc.text("Tukar Tambah (Trade-In):", 14, leftY);
+    doc.text("Trade-In Devices:", 14, leftY);
     leftY += 4.5;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
     for (const ti of sale.trade_ins) {
-      const name = ti.product_unit?.product?.name || "Unit Trade-In";
+      const name = ti.product_unit?.product?.name || "Trade-In Device";
       const imei = ti.product_unit?.imei_1 ? ` (${ti.product_unit.imei_1})` : "";
       doc.text(`• ${name}${imei}: -${formatTWD(ti.agreed_value)}`, 14, leftY);
       leftY += 4.5;
@@ -977,7 +985,7 @@ export function downloadReceiptPdf(
   if (sale.installment_plan) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
-    doc.text("Rincian Cicilan Toko:", 14, leftY);
+    doc.text("Store Installment Plan:", 14, leftY);
     leftY += 4.5;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
@@ -990,11 +998,11 @@ export function downloadReceiptPdf(
     );
     leftY += 4.5;
     doc.text(
-      `Sisa Piutang: ${formatTWD(
+      `Remaining Balance: ${formatTWD(
         sale.installment_plan.total_receivable
       )} (${sale.installment_plan.tenor_months}x @ ${formatTWD(
         sale.installment_plan.monthly_amount
-      )}/bln)`,
+      )}/mo)`,
       14,
       leftY
     );
@@ -1012,14 +1020,14 @@ export function downloadReceiptPdf(
   rightY += 5;
 
   if (Number(sale.discount_amount) > 0) {
-    doc.text("Diskon", labelX, rightY);
+    doc.text("Discount", labelX, rightY);
     doc.text(`-${formatTWD(sale.discount_amount)}`, valX, rightY, {
       align: "right",
     });
     rightY += 5;
   }
   if (Number(sale.trade_in_amount) > 0) {
-    doc.text("Tukar Tambah", labelX, rightY);
+    doc.text("Trade-In Credit", labelX, rightY);
     doc.text(`-${formatTWD(sale.trade_in_amount)}`, valX, rightY, {
       align: "right",
     });
@@ -1031,17 +1039,17 @@ export function downloadReceiptPdf(
   rightY += 3;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text("Total Tagihan", labelX, rightY);
+  doc.text("Total Due", labelX, rightY);
   doc.text(formatTWD(netPayable), valX, rightY, { align: "right" });
   rightY += 5.5;
 
   doc.setFontSize(9.5);
-  doc.text("Dibayar Saat Ini", labelX, rightY);
+  doc.text("Paid Now", labelX, rightY);
   doc.text(formatTWD(sale.paid_amount), valX, rightY, { align: "right" });
   if (tradeInPayout > 0) {
     rightY += 5;
     doc.setTextColor(180, 83, 9);
-    doc.text("Dibayar Toko (Downgrade)", labelX, rightY);
+    doc.text("Store Payout (Downgrade)", labelX, rightY);
     doc.text(formatTWD(tradeInPayout), valX, rightY, { align: "right" });
     doc.setTextColor(17, 24, 39);
   }
@@ -1051,11 +1059,11 @@ export function downloadReceiptPdf(
   doc.setFontSize(8);
   doc.setTextColor(107, 114, 128);
   doc.text(
-    "Syarat Garansi: Simpan nota ini sebagai bukti klaim garansi toko. Garansi tidak berlaku jika segel rusak, terkena cairan, atau jatuh.",
+    "Warranty Terms: Keep this invoice as proof of purchase and store warranty claim. Warranty is void if seal is broken, liquid-damaged, or dropped.",
     14,
     footerY,
     { maxWidth: 182 }
   );
 
-  doc.save(`Struk-${sale.invoice_number}.pdf`);
+  doc.save(`Receipt-${sale.invoice_number}.pdf`);
 }
