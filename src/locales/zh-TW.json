@@ -117,6 +117,11 @@
     "all_branches": "所有門市",
     "branch_281": "281 室",
     "branch_330": "330 室",
+    "branch_both": "281 & 330 室",
+    "brand_label": "品牌：",
+    "all_brands": "所有品牌",
+    "series_label": "系列：",
+    "all_series": "所有系列",
     "sort_featured": "熱門推薦",
     "sort_price_asc": "價格：由低到高",
     "sort_price_desc": "價格：由高到低",
@@ -124,7 +129,11 @@
     "showing_count": "共顯示 {count} 件商品",
     "empty_title": "沒有符合條件的商品",
     "empty_desc": "請嘗試更換搜尋關鍵字，或重設篩選條件。",
-    "inquiry_btn": "詢問此商品"
+    "inquiry_btn": "詢問此商品",
+    "pagination_prev": "上一頁",
+    "pagination_next": "下一頁",
+    "pagination_page": "第 {page} / {total} 頁",
+    "empty_dropdown": "找不到相符項目。"
   },
   "product_detail": {
     "back_to_catalog": "返回商品目錄",
@@ -135,7 +144,13 @@
     "stock_left": "剩餘庫存",
     "unit": "台",
     "buy_whatsapp": "透過 WhatsApp 洽詢購買",
-    "price_notice": "價格與庫存隨時變動，購買前請先與客服人員確認。"
+    "price_notice": "價格與庫存隨時變動，購買前請先與客服人員確認。",
+    "select_unit": "選擇現貨機台（共 {count} 台）：",
+    "unit_ready": "現貨實機",
+    "warranty_days": "保固 {days} 天",
+    "notes_label": "備註",
+    "from_price": "起",
+    "default_category": "商品分類"
   },
   "badges": {
     "featured": "精選",
@@ -145,6 +160,18 @@
     "low_stock": "庫存緊張",
     "out_of_stock": "缺貨",
     "ask_unit": "立即諮詢",
-    "est": "約"
+    "est": "約",
+    "wa_inquiry_template": "您好 Yuni Counter，我想詢問這款商品：*{name}*（價格：{price}），請問目前還有現貨嗎？"
+  },
+  "footer": {
+    "about_fallback": "自 2004 年起深耕台中第一廣場的信賴手機專賣店。專營全新與二手手機、筆電、MacBook、iPad、平板與精品配件，誠信透明、品質保證。",
+    "nav_title": "網站導覽",
+    "contact_title": "聯絡資訊",
+    "follow_title": "追蹤我們",
+    "hours_fallback": "每日營業\n10:00 - 21:00",
+    "address_fallback": "第一廣場（東協廣場金字塔）\n3 樓 281 室 & 330 室\n台灣台中市",
+    "maps_btn": "在 Google 地圖上查看",
+    "copyright_tagline": "台中最值得信賴的手機專賣店。",
+    "since": "創立於 2004"
   }
 }

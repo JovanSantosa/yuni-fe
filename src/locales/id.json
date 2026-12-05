@@ -117,6 +117,11 @@
     "all_branches": "Semua Lokasi",
     "branch_281": "Room 281",
     "branch_330": "Room 330",
+    "branch_both": "Room 281 & 330",
+    "brand_label": "Brand:",
+    "all_brands": "Semua Brand",
+    "series_label": "Seri:",
+    "all_series": "Semua Seri",
     "sort_featured": "Paling Unggulan",
     "sort_price_asc": "Harga: Terendah",
     "sort_price_desc": "Harga: Tertinggi",
@@ -124,7 +129,11 @@
     "showing_count": "Menampilkan {count} produk",
     "empty_title": "Tidak Ada Produk yang Cocok",
     "empty_desc": "Coba ubah kata kunci pencarian atau reset filter kategori & kondisi Anda.",
-    "inquiry_btn": "Tanya Unit Ini"
+    "inquiry_btn": "Tanya Unit Ini",
+    "pagination_prev": "Prev",
+    "pagination_next": "Next",
+    "pagination_page": "Hal {page} / {total}",
+    "empty_dropdown": "Item tidak ditemukan."
   },
   "product_detail": {
     "back_to_catalog": "Kembali ke Katalog",
@@ -135,7 +144,13 @@
     "stock_left": "Sisa Stok",
     "unit": "Unit",
     "buy_whatsapp": "Beli via WhatsApp",
-    "price_notice": "Harga dan ketersediaan stok dapat berubah sewaktu-waktu. Silakan hubungi admin untuk konfirmasi."
+    "price_notice": "Harga dan ketersediaan stok dapat berubah sewaktu-waktu. Silakan hubungi admin untuk konfirmasi.",
+    "select_unit": "Pilih Unit Tersedia ({count} unit):",
+    "unit_ready": "Unit Ready",
+    "warranty_days": "Garansi {days} hari",
+    "notes_label": "Catatan",
+    "from_price": "Mulai",
+    "default_category": "Kategori"
   },
   "badges": {
     "featured": "Unggulan",
@@ -145,6 +160,18 @@
     "low_stock": "Stok Menipis",
     "out_of_stock": "Stok Habis",
     "ask_unit": "Tanya Unit Ini",
-    "est": "Est."
+    "est": "Est.",
+    "wa_inquiry_template": "Halo Yuni Counter, saya tertarik dan ingin tanya tentang unit: *{name}* (Harga: {price}). Apakah masih tersedia?"
+  },
+  "footer": {
+    "about_fallback": "Konter HP terpercaya di Taichung, Taiwan sejak 2004. Jual beli HP, laptop, MacBook, iPad, tablet, dan aksesoris. Harga jujur, kualitas terjamin.",
+    "nav_title": "Navigasi",
+    "contact_title": "Kontak",
+    "follow_title": "Ikuti Kami",
+    "hours_fallback": "Buka Setiap Hari\n10:00 - 21:00",
+    "address_fallback": "First Square (Asean Square Pyramid)\nLantai 3, Room 281 & Room 330\nTaichung, Taiwan",
+    "maps_btn": "Lihat di Google Maps",
+    "copyright_tagline": "Konter HP Terpercaya di Taichung, Taiwan.",
+    "since": "SEJAK 2004"
   }
 }

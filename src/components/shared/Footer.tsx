@@ -2,18 +2,31 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { MapPin, Phone, MessageCircle } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { useSettings } from "@/hooks/useCoreData";
+import { useLanguage } from "@/context/LanguageContext";
 
 export function Footer() {
   const { settings } = useSettings();
+  const { locale, t } = useLanguage();
 
   const siteTitle = settings?.site_title || "Yuni Counter";
-  const aboutText = settings?.about_text || "Konter HP terpercaya di Taichung, Taiwan sejak 2004. Jual beli HP, laptop, MacBook, iPad, tablet, dan aksesoris. Harga jujur, kualitas terjamin.";
-  const phone = settings?.phone || "0987-872-888";
+  const aboutText = settings?.about_text || t("footer.about_fallback");
+  const phone = settings?.phone_number || settings?.phone || "0987-872-888";
   const whatsapp = settings?.whatsapp_number || "886987872888";
-  const operatingHours = settings?.operating_hours || "Buka Setiap Hari\n10:00 - 21:00";
-  const address = settings?.address_1 || "First Square (Asean Square Pyramid)\nLantai 3, Room 281 & Room 330\nTaichung, Taiwan";
+  const tiktok1 = settings?.tiktok_account_1 || settings?.tiktok_url_1 || "https://www.tiktok.com/@yunistore.lt3room330";
+  const tiktok2 = settings?.tiktok_account_2 || settings?.tiktok_url_2 || "https://www.tiktok.com/@yuni.counter.3f";
+  const branchAddresses = [settings?.address_room281, settings?.address_room330]
+    .filter((a) => typeof a === "string" && a.trim() !== "")
+    .join("\n");
+  const operatingHours =
+    locale === "id"
+      ? settings?.operating_hours || t("footer.hours_fallback")
+      : t("footer.hours_fallback");
+  const address =
+    locale === "id"
+      ? settings?.address_1 || branchAddresses || t("footer.address_fallback")
+      : t("footer.address_fallback");
   
   // Custom parsing for newline characters in text areas
   const formatAddress = (text: string) => {
@@ -47,7 +60,7 @@ export function Footer() {
                   {siteTitle}
                 </h6>
                 <span className="text-[9px] font-medium tracking-[2px] text-[var(--red-light)]">
-                  SINCE 2004
+                  {t("footer.since", "SINCE 2004")}
                 </span>
               </div>
             </div>
@@ -59,22 +72,22 @@ export function Footer() {
           {/* Column 2: Navigation */}
           <div>
             <h5 className="text-[11px] font-semibold tracking-[2px] uppercase text-white/35 mb-5">
-              Navigasi
+              {t("footer.nav_title", "Navigasi")}
             </h5>
             <div className="flex flex-col gap-3">
-              <Link href="/" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">Beranda</Link>
-              <Link href="/katalog" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">Katalog Produk</Link>
-              <Link href="/#tentang" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">Tentang Kami</Link>
-              <Link href="/#keunggulan" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">Keunggulan</Link>
-              <Link href="/#lokasi" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">Lokasi Cabang</Link>
-              <Link href="/#faq" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">FAQ</Link>
+              <Link href="/" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">{t("nav.home", "Beranda")}</Link>
+              <Link href="/katalog" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">{t("nav.catalog", "Katalog Produk")}</Link>
+              <Link href="/#tentang" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">{t("nav.about", "Tentang Kami")}</Link>
+              <Link href="/#keunggulan" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">{t("nav.features", "Keunggulan")}</Link>
+              <Link href="/#lokasi" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">{t("nav.branches", "Lokasi Cabang")}</Link>
+              <Link href="/#faq" className="text-[13px] text-white/60 hover:text-white font-light transition-colors">{t("nav.faq", "FAQ")}</Link>
             </div>
           </div>
 
           {/* Column 3: Contact */}
           <div>
             <h5 className="text-[11px] font-semibold tracking-[2px] uppercase text-white/35 mb-5">
-              Kontak
+              {t("footer.contact_title", "Kontak")}
             </h5>
             <p className="text-[13px] text-white/60 mb-3 leading-[1.5] font-light">
               {formatAddress(address)}
@@ -97,11 +110,11 @@ export function Footer() {
           {/* Column 4: Socials & Map */}
           <div>
             <h5 className="text-[11px] font-semibold tracking-[2px] uppercase text-white/35 mb-5">
-              Ikuti Kami
+              {t("footer.follow_title", "Ikuti Kami")}
             </h5>
             <div className="flex flex-col gap-3">
               <a 
-                href={settings?.tiktok_url_1 || "https://www.tiktok.com/@yunistore.lt3room330"} 
+                href={tiktok1} 
                 target="_blank" 
                 rel="noreferrer" 
                 className="flex items-center gap-2 text-[13px] text-white/60 hover:text-white font-light transition-colors"
@@ -110,7 +123,7 @@ export function Footer() {
                 TikTok Room 330
               </a>
               <a 
-                href={settings?.tiktok_url_2 || "https://www.tiktok.com/@yuni.counter.3f"} 
+                href={tiktok2} 
                 target="_blank" 
                 rel="noreferrer" 
                 className="flex items-center gap-2 text-[13px] text-white/60 hover:text-white font-light transition-colors"
@@ -128,7 +141,7 @@ export function Footer() {
                 className="flex items-center gap-2 text-[13px] text-white/60 hover:text-white font-light transition-colors"
               >
                 <MapPin className="w-[14px] h-[14px]" />
-                Lihat di Google Maps
+                {t("footer.maps_btn", "Lihat di Google Maps")}
               </a>
             </div>
           </div>
@@ -137,11 +150,11 @@ export function Footer() {
         {/* Bottom Bar - CI/CD Auto Deploy Tested */}
         <div className="pt-6 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-[12px] text-white/30 font-light text-center md:text-left">
-            &copy; {new Date().getFullYear()} {siteTitle}. Konter HP Terpercaya di Taichung, Taiwan.
+            &copy; {new Date().getFullYear()} {siteTitle}. {t("footer.copyright_tagline", "Konter HP Terpercaya di Taichung, Taiwan.")}
           </p>
           <div className="flex gap-3">
             <a 
-              href={settings?.tiktok_url_1 || "https://www.tiktok.com/@yunistore.lt3room330"} 
+              href={tiktok1} 
               target="_blank" 
               rel="noreferrer"
               className="w-9 h-9 rounded-full border border-white/10 flex items-center justify-center text-white/50 hover:bg-[var(--red-soft)] hover:border-[var(--red)] hover:text-white transition-all"
@@ -150,7 +163,7 @@ export function Footer() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.52a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.75a8.28 8.28 0 0 0 4.76 1.51V6.8a4.83 4.83 0 0 1-1-.11z"/></svg>
             </a>
             <a 
-              href={settings?.tiktok_url_2 || "https://www.tiktok.com/@yuni.counter.3f"} 
+              href={tiktok2} 
               target="_blank" 
               rel="noreferrer"
               className="w-9 h-9 rounded-full border border-white/10 flex items-center justify-center text-white/50 hover:bg-[var(--red-soft)] hover:border-[var(--red)] hover:text-white transition-all"

@@ -5,7 +5,7 @@ import { useProduct } from "@/hooks/useProducts";
 import Image from "next/image";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { formatTWD, formatIDR } from "@/components/shared/ProductCard";
+import { formatTWD, formatIDR, formatPublicBranch } from "@/components/shared/ProductCard";
 import { ArrowLeft, MessageCircle, Store, Tag, BatteryCharging, ShieldCheck, Check } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export default function ProductDetailClient({ initialData, slug }: ClientProps) 
       selectedUnit.color,
       selectedUnit.battery_health ? `BH ${selectedUnit.battery_health}%` : null,
       selectedUnit.cosmetic_grade,
-      selectedUnit.branch === "room330" ? "Room 330" : "Room 281",
+      formatPublicBranch(selectedUnit.branch, t),
       formatTWD(activePrice),
     ]
       .filter(Boolean)
@@ -186,7 +186,10 @@ export default function ProductDetailClient({ initialData, slug }: ClientProps) 
           {units.length > 0 && (
             <div className="mb-6 space-y-3">
               <p className="text-sm font-semibold">
-                Pilih Unit Tersedia ({units.length} unit):
+                {t("product_detail.select_unit", "Pilih Unit Tersedia ({count} unit):").replace(
+                  "{count}",
+                  String(units.length)
+                )}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {units.map((unit) => {
@@ -212,7 +215,8 @@ export default function ProductDetailClient({ initialData, slug }: ClientProps) 
                         )}
                         <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
                           <span className="font-semibold text-sm line-clamp-1">
-                            {[unit.storage, unit.color].filter(Boolean).join(" • ") || "Unit Ready"}
+                            {[unit.storage, unit.color].filter(Boolean).join(" • ") ||
+                              t("product_detail.unit_ready", "Unit Ready")}
                           </span>
                           {isSelected && <Check className="w-4 h-4 text-[var(--red)] shrink-0" />}
                         </div>
@@ -233,19 +237,23 @@ export default function ProductDetailClient({ initialData, slug }: ClientProps) 
                         )}
                         {unit.cosmetic_grade && <span>{unit.cosmetic_grade}</span>}
                         {unit.region_code && <span>{unit.region_code}</span>}
-                        <span>{unit.branch === "room330" ? "Room 330" : "Room 281"}</span>
+                        <span>{formatPublicBranch(unit.branch, t)}</span>
                       </div>
                       <div className="mt-1.5 flex items-center justify-between text-xs">
                         <span className="font-bold text-[var(--red)]">{formatTWD(unit.price)}</span>
                         {unit.warranty_days > 0 && (
                           <span className="inline-flex items-center gap-1 text-muted-foreground">
-                            <ShieldCheck className="w-3 h-3" /> Garansi {unit.warranty_days} hari
+                            <ShieldCheck className="w-3 h-3" />{" "}
+                            {t("product_detail.warranty_days", "Garansi {days} hari").replace(
+                              "{days}",
+                              String(unit.warranty_days)
+                            )}
                           </span>
                         )}
                       </div>
                       {unit.condition_notes && (
                         <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
-                          Catatan: {unit.condition_notes}
+                          {t("product_detail.notes_label", "Catatan")}: {unit.condition_notes}
                         </p>
                       )}
                     </button>
@@ -271,13 +279,7 @@ export default function ProductDetailClient({ initialData, slug }: ClientProps) 
                 <div>
                   <p className="text-sm font-medium">{t("product_detail.location", "Lokasi Tersedia")}</p>
                   <p className="text-sm text-muted-foreground">
-                    {activeBranch === "both"
-                      ? "Room 330 & 281"
-                      : activeBranch === "room330"
-                      ? "Room 330"
-                      : activeBranch === "room281"
-                      ? "Room 281"
-                      : activeBranch}
+                    {formatPublicBranch(activeBranch, t)}
                   </p>
                 </div>
               </div>

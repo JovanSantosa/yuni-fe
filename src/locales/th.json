@@ -117,6 +117,11 @@
     "all_branches": "ทุกสาขา",
     "branch_281": "ห้อง 281",
     "branch_330": "ห้อง 330",
+    "branch_both": "ห้อง 281 & 330",
+    "brand_label": "แบรนด์:",
+    "all_brands": "ทุกแบรนด์",
+    "series_label": "ซีรีส์:",
+    "all_series": "ทุกซีรีส์",
     "sort_featured": "สินค้าแนะนำ",
     "sort_price_asc": "ราคา: ต่ำไปสูง",
     "sort_price_desc": "ราคา: สูงไปต่ำ",
@@ -124,7 +129,11 @@
     "showing_count": "แสดงสินค้า {count} รายการ",
     "empty_title": "ไม่พบสินค้าที่ตรงตามเงื่อนไข",
     "empty_desc": "ลองแก้ไขคำค้นหาของคุณหรือรีเซ็ตตัวกรอง",
-    "inquiry_btn": "สอบถามสินค้านี้"
+    "inquiry_btn": "สอบถามสินค้านี้",
+    "pagination_prev": "ก่อนหน้า",
+    "pagination_next": "ถัดไป",
+    "pagination_page": "หน้า {page} / {total}",
+    "empty_dropdown": "ไม่พบรายการที่ตรงกัน"
   },
   "product_detail": {
     "back_to_catalog": "กลับไปยังแคตตาล็อก",
@@ -135,7 +144,13 @@
     "stock_left": "คงเหลือ",
     "unit": "เครื่อง",
     "buy_whatsapp": "ซื้อผ่าน WhatsApp",
-    "price_notice": "ราคาและจำนวนสินค้าอาจมีการเปลี่ยนแปลง โปรดติดต่อแอดมินเพื่อยืนยัน"
+    "price_notice": "ราคาและจำนวนสินค้าอาจมีการเปลี่ยนแปลง โปรดติดต่อแอดมินเพื่อยืนยัน",
+    "select_unit": "เลือกเครื่องที่มีพร้อมจำหน่าย ({count} เครื่อง):",
+    "unit_ready": "เครื่องพร้อมจำหน่าย",
+    "warranty_days": "รับประกัน {days} วัน",
+    "notes_label": "หมายเหตุ",
+    "from_price": "เริ่มต้น",
+    "default_category": "หมวดหมู่"
   },
   "badges": {
     "featured": "แนะนำ",
@@ -145,6 +160,18 @@
     "low_stock": "สินค้าใกล้หมด",
     "out_of_stock": "สินค้าหมด",
     "ask_unit": "สอบถามรุ่นนี้",
-    "est": "ประมาณ"
+    "est": "ประมาณ",
+    "wa_inquiry_template": "สวัสดี Yuni Counter ฉันสนใจสอบถามสินค้า *{name}* (ราคา: {price}) ยังมีสินค้าอยู่ไหมคะ/ครับ?"
+  },
+  "footer": {
+    "about_fallback": "ร้านจำหน่ายมือถือและอุปกรณ์ไอทีที่น่าเชื่อถือในไทจง ไต้หวัน ตั้งแต่ปี 2004 จำหน่ายมือถือ แล็ปท็อป MacBook iPad และอุปกรณ์เสริมทั้งมือหนึ่งและมือสอง ราคาซื่อสัตย์ คุณภาพรับประกัน",
+    "nav_title": "เมนูนำทาง",
+    "contact_title": "ติดต่อเรา",
+    "follow_title": "ติดตามเรา",
+    "hours_fallback": "เปิดบริการทุกวัน\n10:00 - 21:00 น.",
+    "address_fallback": "First Square (Asean Square Pyramid)\nชั้น 3 ห้อง 281 & ห้อง 330\nไทจง, ไต้หวัน",
+    "maps_btn": "ดูบน Google Maps",
+    "copyright_tagline": "ร้านขายโทรศัพท์มือถือที่น่าเชื่อถือในไทจง ไต้หวัน",
+    "since": "ตั้งแต่ปี 2004"
   }
 }

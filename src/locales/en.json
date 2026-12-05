@@ -117,6 +117,11 @@
     "all_branches": "All Locations",
     "branch_281": "Room 281",
     "branch_330": "Room 330",
+    "branch_both": "Room 281 & 330",
+    "brand_label": "Brand:",
+    "all_brands": "All Brands",
+    "series_label": "Series:",
+    "all_series": "All Series",
     "sort_featured": "Featured",
     "sort_price_asc": "Price: Low to High",
     "sort_price_desc": "Price: High to Low",
@@ -124,7 +129,11 @@
     "showing_count": "Showing {count} products",
     "empty_title": "No Matching Products",
     "empty_desc": "Try modifying your search keywords or resetting filters.",
-    "inquiry_btn": "Inquire This Item"
+    "inquiry_btn": "Inquire This Item",
+    "pagination_prev": "Prev",
+    "pagination_next": "Next",
+    "pagination_page": "Page {page} / {total}",
+    "empty_dropdown": "No matching items."
   },
   "product_detail": {
     "back_to_catalog": "Back to Catalog",
@@ -135,7 +144,13 @@
     "stock_left": "Stock Left",
     "unit": "Units",
     "buy_whatsapp": "Buy via WhatsApp",
-    "price_notice": "Prices and stock availability are subject to change. Please contact admin to confirm."
+    "price_notice": "Prices and stock availability are subject to change. Please contact admin to confirm.",
+    "select_unit": "Select Available Unit ({count} units):",
+    "unit_ready": "Unit Ready",
+    "warranty_days": "{days}-day Warranty",
+    "notes_label": "Notes",
+    "from_price": "From",
+    "default_category": "Category"
   },
   "badges": {
     "featured": "Featured",
@@ -145,6 +160,18 @@
     "low_stock": "Low Stock",
     "out_of_stock": "Out of Stock",
     "ask_unit": "Inquire This Item",
-    "est": "Est."
+    "est": "Est.",
+    "wa_inquiry_template": "Hello Yuni Counter, I am interested in *{name}* (Price: {price}). Is it still available?"
+  },
+  "footer": {
+    "about_fallback": "Trusted phone & gadget store in Taichung, Taiwan since 2004. New & pre-owned phones, laptops, MacBooks, iPads, tablets, and accessories with honest pricing.",
+    "nav_title": "Navigation",
+    "contact_title": "Contact",
+    "follow_title": "Follow Us",
+    "hours_fallback": "Open Daily\n10:00 - 21:00",
+    "address_fallback": "First Square (Asean Square Pyramid)\n3rd Floor, Room 281 & Room 330\nTaichung, Taiwan",
+    "maps_btn": "View on Google Maps",
+    "copyright_tagline": "Trusted Phone & Gadget Store in Taichung, Taiwan.",
+    "since": "SINCE 2004"
   }
 }

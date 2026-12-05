@@ -152,12 +152,14 @@ export default function KatalogClient() {
           {/* Level 2: Brand Sub-Filter Chips */}
           {brands.length > 0 && (
             <div className="flex items-center gap-1.5 md:gap-2 overflow-x-auto pb-2 mb-2 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
-              <span className="text-[11px] uppercase tracking-wider text-[var(--body-text)] font-semibold mr-1 shrink-0">Brand:</span>
+              <span className="text-[11px] uppercase tracking-wider text-[var(--body-text)] font-semibold mr-1 shrink-0">
+                {t("catalog_page.brand_label", "Brand:")}
+              </span>
               <button
                 onClick={() => { setBrand("all"); setSeries("all"); setPage(1); }}
                 className={chipClass(brand === "all")}
               >
-                Semua Brand
+                {t("catalog_page.all_brands", "Semua Brand")}
               </button>
               {brands.map((b) => (
                 <button
@@ -174,12 +176,14 @@ export default function KatalogClient() {
           {/* Level 3: Device Series Sub-Filter Chips (shown when brand or category selected & series exist) */}
           {(brand !== "all" || category !== "all") && deviceSeries.length > 0 && (
             <div className="flex items-center gap-1.5 md:gap-2 overflow-x-auto pb-3 mb-4 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
-              <span className="text-[11px] uppercase tracking-wider text-[var(--body-text)] font-semibold mr-1 shrink-0">Seri:</span>
+              <span className="text-[11px] uppercase tracking-wider text-[var(--body-text)] font-semibold mr-1 shrink-0">
+                {t("catalog_page.series_label", "Seri:")}
+              </span>
               <button
                 onClick={() => { setSeries("all"); setPage(1); }}
                 className={chipClass(series === "all")}
               >
-                Semua Seri
+                {t("catalog_page.all_series", "Semua Seri")}
               </button>
               {deviceSeries.map((s) => (
                 <button
@@ -211,6 +215,7 @@ export default function KatalogClient() {
                 <SearchableSelect
                   value={condition}
                   searchable={false}
+                  emptyText={t("catalog_page.empty_dropdown", "Item tidak ditemukan.")}
                   onValueChange={(v) => { setCondition(v); setPage(1); }}
                   options={[
                     { value: "all", label: t("catalog_page.all_conditions", "Semua Kondisi") },
@@ -225,6 +230,7 @@ export default function KatalogClient() {
                 <SearchableSelect
                   value={branch}
                   searchable={false}
+                  emptyText={t("catalog_page.empty_dropdown", "Item tidak ditemukan.")}
                   onValueChange={(v) => { setBranch(v); setPage(1); }}
                   options={[
                     { value: "all", label: t("catalog_page.all_branches", "Semua Lokasi") },
@@ -239,6 +245,7 @@ export default function KatalogClient() {
                 <SearchableSelect
                   value={sortBy}
                   searchable={false}
+                  emptyText={t("catalog_page.empty_dropdown", "Item tidak ditemukan.")}
                   onValueChange={(v) => { setSortBy(v); setPage(1); }}
                   options={[
                     { value: "featured", label: t("catalog_page.sort_featured", "Paling Unggulan") },
@@ -293,17 +300,19 @@ export default function KatalogClient() {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="inline-flex items-center gap-1 px-4 py-2 rounded-full border border-[var(--border)] bg-[var(--card-bg)] text-sm disabled:opacity-40 cursor-pointer"
               >
-                <ChevronLeft className="w-4 h-4" /> Prev
+                <ChevronLeft className="w-4 h-4" /> {t("catalog_page.pagination_prev", "Prev")}
               </button>
               <span className="text-sm text-[var(--body-text)]">
-                Hal {page} / {meta.last_page}
+                {t("catalog_page.pagination_page", "Hal {page} / {total}")
+                  .replace("{page}", String(page))
+                  .replace("{total}", String(meta.last_page))}
               </span>
               <button
                 disabled={page >= meta.last_page}
                 onClick={() => setPage((p) => p + 1)}
                 className="inline-flex items-center gap-1 px-4 py-2 rounded-full border border-[var(--border)] bg-[var(--card-bg)] text-sm disabled:opacity-40 cursor-pointer"
               >
-                Next <ChevronRight className="w-4 h-4" />
+                {t("catalog_page.pagination_next", "Next")} <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           )}

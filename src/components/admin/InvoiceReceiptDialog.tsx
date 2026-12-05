@@ -44,7 +44,7 @@ export function InvoiceReceiptDialog({
   if (!sale) return null;
 
   const storeInfo = {
-    phone: settings?.phone,
+    phone: settings?.phone_number || settings?.phone,
     whatsapp: settings?.whatsapp_number,
   };
   const branchLabel = getBranchLabel(sale.branch);

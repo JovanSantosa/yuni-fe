@@ -36,6 +36,7 @@ import Image from "next/image";
 import { GoogleSheetsSettingsTab } from "@/components/admin/GoogleSheetsSettingsTab";
 
 const settingsSchema = z.object({
+  site_title: z.string().optional(),
   hero_image: z.string().optional(),
   about_image: z.string().optional(),
   cta_image: z.string().optional(),
@@ -73,7 +74,7 @@ export default function PengaturanPage() {
       : isLocked("upload-cta_image")
       ? "cta_image"
       : null;
-  const [contentLang, setContentLang] = useState<"id" | "zh-TW" | "en">("id");
+  const [contentLang, setContentLang] = useState<"id" | "zh-TW" | "en" | "vi" | "th">("id");
 
   // Multi-language text state for Hero and About
   const [transValues, setTransValues] = useState({
@@ -107,6 +108,7 @@ export default function PengaturanPage() {
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
     defaultValues: {
+      site_title: "Yuni Counter",
       hero_image: "",
       about_image: "",
       cta_image: "",
@@ -133,6 +135,7 @@ export default function PengaturanPage() {
   useEffect(() => {
     if (data) {
       form.reset({
+        site_title: data.site_title || "Yuni Counter",
         hero_image: data.hero_image || "",
         about_image: data.about_image || "",
         cta_image: data.cta_image || "",
@@ -468,6 +471,20 @@ export default function PengaturanPage() {
                   <CardDescription>Nomor telepon, WhatsApp, akun TikTok, dan alamat dua cabang di First Square.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5">
+                  <FormField
+                    control={form.control}
+                    name="site_title"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nama Toko (Site Title)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Yuni Counter" {...field} />
+                        </FormControl>
+                        <FormDescription>Ditampilkan di Navbar, Footer, dan branding toko.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <div className="grid gap-5 sm:grid-cols-2">
                     <FormField
                       control={form.control}
@@ -880,6 +897,20 @@ export default function PengaturanPage() {
                 </CardHeader>
                 
                 <CardContent className="space-y-5">
+                  <FormField
+                    control={form.control}
+                    name="site_title"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nama Toko (Site Title)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Yuni Counter" {...field} />
+                        </FormControl>
+                        <FormDescription>Ditampilkan di Navbar, Footer, dan branding toko.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]">

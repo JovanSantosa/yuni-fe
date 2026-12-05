@@ -23,7 +23,7 @@ const staggerContainer = {
 };
 
 export default function Home() {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
   const { settings } = useSettings();
   const { testimonials } = useTestimonials();
   const { faqs } = useFaqs();
@@ -425,7 +425,9 @@ export default function Home() {
             <div className="p-[26px] md:p-9 border border-[var(--border)] hover:border-[var(--border-red)] hover:shadow-[0_4px_20px_rgba(227,48,56,0.08)] rounded-[var(--radius-lg)] bg-[var(--card-bg)] text-center transition-all">
               <span className="inline-block px-3.5 py-1 rounded-[var(--radius-pill)] text-[10px] font-semibold tracking-[1.5px] uppercase mb-4 bg-[var(--red-soft)] text-[var(--red)]">{t("branches.b1_badge", "CABANG UTAMA")}</span>
               <h3 className="font-heading text-[22px] font-bold mb-2 text-[var(--text-heading)]">{t("branches.b1_name", "Room 281")}</h3>
-              <p className="text-[14px] text-[var(--body-text)] leading-[1.6] font-light whitespace-pre-line">{settings?.address_room281 || t("branches.b1_addr")}</p>
+              <p className="text-[14px] text-[var(--body-text)] leading-[1.6] font-light whitespace-pre-line">
+                {locale === "id" ? (settings?.address_room281 || t("branches.b1_addr")) : t("branches.b1_addr")}
+              </p>
               <div className="mt-4 pt-4 border-t border-[var(--border)] flex items-center justify-center gap-1.5 text-[12px] text-[var(--body-text)] w-full">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[var(--red)]"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 {t("branches.b1_since", "Beroperasi sejak 2004")}
@@ -435,7 +437,9 @@ export default function Home() {
             <div className="p-[26px] md:p-9 border border-[var(--border)] hover:border-[var(--border-red)] hover:shadow-[0_4px_20px_rgba(227,48,56,0.08)] rounded-[var(--radius-lg)] bg-[var(--card-bg)] text-center transition-all">
               <span className="inline-block px-3.5 py-1 rounded-[var(--radius-pill)] text-[10px] font-semibold tracking-[1.5px] uppercase mb-4 bg-[var(--red)] text-white">{t("branches.b2_badge", "CABANG BARU")}</span>
               <h3 className="font-heading text-[22px] font-bold mb-2 text-[var(--text-heading)]">{t("branches.b2_name", "Room 330")}</h3>
-              <p className="text-[14px] text-[var(--body-text)] leading-[1.6] font-light whitespace-pre-line">{settings?.address_room330 || t("branches.b2_addr")}</p>
+              <p className="text-[14px] text-[var(--body-text)] leading-[1.6] font-light whitespace-pre-line">
+                {locale === "id" ? (settings?.address_room330 || t("branches.b2_addr")) : t("branches.b2_addr")}
+              </p>
               <div className="mt-4 pt-4 border-t border-[var(--border)] flex items-center justify-center gap-1.5 text-[12px] text-[var(--body-text)] w-full">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[var(--red)]"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 {t("branches.b2_since", "Beroperasi sejak 2024")}
@@ -450,7 +454,9 @@ export default function Home() {
               {t("branches.maps_btn", "Lihat di Google Maps")}
             </a>
             <p className="text-[14px] text-[var(--body-text)] mt-2">
-              {settings?.operating_hours ? settings.operating_hours.replace(/\n/g, ' - ') : t("branches.hours", "Jam Operasional: Senin - Minggu, 10:00 - 21:00")}
+              {locale === "id" && settings?.operating_hours
+                ? settings.operating_hours.replace(/\n/g, ' - ')
+                : t("branches.hours", "Jam Operasional: Senin - Minggu, 10:00 - 21:00")}
             </p>
           </div>
         </div>

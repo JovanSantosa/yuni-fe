@@ -64,10 +64,11 @@ export function Navbar() {
   const handleLanguageChange = (newLocale: Locale) => {
     setLocale(newLocale);
     setIsLangDropdownOpen(false);
-    // Revalidate public data from backend with new Accept-Language
+    // Revalidate locale-sensitive public endpoints
     mutate(`/settings?lang=${newLocale}`);
     mutate(`/faqs?lang=${newLocale}`);
     mutate(`/testimonials?lang=${newLocale}`);
+    mutate((key) => typeof key === "string" && (key.startsWith("/products") || key.startsWith("/categories")));
   };
 
   const languages = [
@@ -127,7 +128,7 @@ export function Navbar() {
           </div>
           <div className="flex flex-col">
             <h6 className="font-heading text-[15px] md:text-base font-bold text-[var(--text-heading)] leading-[1.2]">
-              Yuni Counter
+              {settings?.site_title || "Yuni Counter"}
             </h6>
             <span className="text-[8px] md:text-[9px] font-semibold tracking-[2px] text-[var(--red)]">
               SINCE 2004
@@ -271,7 +272,7 @@ export function Navbar() {
         })}
 
         {/* Language Selection in Mobile Drawer */}
-        <div className="flex items-center gap-2 mt-2 py-2 px-3 rounded-2xl bg-[var(--theme-toggle-bg)] border border-[var(--border)]">
+        <div className="flex flex-wrap justify-center items-center gap-1.5 mt-2 py-2 px-3 rounded-2xl bg-[var(--theme-toggle-bg)] border border-[var(--border)] max-w-full">
           {languages.map((lang) => (
             <button
               key={lang.code}

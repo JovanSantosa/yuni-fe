@@ -117,6 +117,11 @@
     "all_branches": "Tất cả Địa điểm",
     "branch_281": "Phòng 281",
     "branch_330": "Phòng 330",
+    "branch_both": "Phòng 281 & 330",
+    "brand_label": "Thương hiệu:",
+    "all_brands": "Tất cả Thương hiệu",
+    "series_label": "Dòng máy:",
+    "all_series": "Tất cả Dòng máy",
     "sort_featured": "Nổi bật nhất",
     "sort_price_asc": "Giá: Từ thấp đến cao",
     "sort_price_desc": "Giá: Từ cao xuống thấp",
@@ -124,7 +129,11 @@
     "showing_count": "Hiển thị {count} sản phẩm",
     "empty_title": "Không có sản phẩm phù hợp",
     "empty_desc": "Hãy thử sửa đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc.",
-    "inquiry_btn": "Hỏi về Mặt hàng này"
+    "inquiry_btn": "Hỏi về Mặt hàng này",
+    "pagination_prev": "Trước",
+    "pagination_next": "Sau",
+    "pagination_page": "Trang {page} / {total}",
+    "empty_dropdown": "Không tìm thấy mục nào."
   },
   "product_detail": {
     "back_to_catalog": "Quay lại danh mục",
@@ -135,7 +144,13 @@
     "stock_left": "Còn lại",
     "unit": "sản phẩm",
     "buy_whatsapp": "Mua qua WhatsApp",
-    "price_notice": "Giá và tình trạng hàng có thể thay đổi. Vui lòng liên hệ admin để xác nhận."
+    "price_notice": "Giá và tình trạng hàng có thể thay đổi. Vui lòng liên hệ admin để xác nhận.",
+    "select_unit": "Chọn máy có sẵn ({count} máy):",
+    "unit_ready": "Máy có sẵn",
+    "warranty_days": "Bảo hành {days} ngày",
+    "notes_label": "Ghi chú",
+    "from_price": "Từ",
+    "default_category": "Danh mục"
   },
   "badges": {
     "featured": "Nổi bật",
@@ -145,6 +160,18 @@
     "low_stock": "Sắp hết hàng",
     "out_of_stock": "Hết hàng",
     "ask_unit": "Hỏi về sản phẩm",
-    "est": "Khoảng"
+    "est": "Khoảng",
+    "wa_inquiry_template": "Xin chào Yuni Counter, tôi quan tâm đến sản phẩm *{name}* (Giá: {price}). Sản phẩm còn hàng không?"
+  },
+  "footer": {
+    "about_fallback": "Cửa hàng điện thoại & thiết bị công nghệ uy tín tại Đài Trung, Đài Loan từ năm 2004. Chuyên điện thoại, laptop, MacBook, iPad, phụ kiện mới & cũ giá trung thực.",
+    "nav_title": "Điều hướng",
+    "contact_title": "Liên hệ",
+    "follow_title": "Theo dõi chúng tôi",
+    "hours_fallback": "Mở cửa hàng ngày\n10:00 - 21:00",
+    "address_fallback": "First Square (Asean Square Pyramid)\nTầng 3, Phòng 281 & Phòng 330\nĐài Trung, Đài Loan",
+    "maps_btn": "Xem trên Google Maps",
+    "copyright_tagline": "Cửa hàng Điện thoại Uy tín tại Đài Trung, Đài Loan.",
+    "since": "TỪ 2004"
   }
 }
