@@ -19,6 +19,7 @@ export interface ReceiptSaleData {
   subtotal: string | number;
   discount_amount: string | number;
   trade_in_amount: string | number;
+  trade_in_payout?: number;
   total_amount: string | number;
   paid_amount: string | number;
   payment_type: "full" | "installment";
@@ -96,9 +97,16 @@ export function getPaymentMethodLabel(sale: ReceiptSaleData): string {
   }
 }
 
+export function getTradeInPayout(sale: ReceiptSaleData): number {
+  return Math.max(0, Number(sale.trade_in_amount || 0) - Number(sale.total_amount || 0));
+}
+
 export function getSaleStatusLabel(sale: ReceiptSaleData): string {
   if (sale.status && sale.status !== "completed") {
     return sale.status.toUpperCase();
+  }
+  if (getTradeInPayout(sale) > 0) {
+    return "LUNAS (DOWNGRADE)";
   }
   return sale.payment_type === "installment" ? "DP CICILAN" : "LUNAS";
 }
@@ -135,6 +143,7 @@ function buildThermalHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
   const phone = store.phone || "0987-872-888";
   const whatsapp = store.whatsapp ? `+${store.whatsapp.replace(/\D/g, "")}` : "+886 987-872-888";
   const statusLabel = getSaleStatusLabel(sale);
+  const tradeInPayout = getTradeInPayout(sale);
   const netPayable = Math.max(
     0,
     Number(sale.total_amount || 0) - Number(sale.trade_in_amount || 0)
@@ -378,6 +387,11 @@ function buildThermalHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
     }
     <div class="row total-row"><span>TOTAL TAGIHAN</span><span>${escapeHtml(formatTWD(netPayable))}</span></div>
     <div class="row bold"><span>Dibayar Sekarang</span><span>${escapeHtml(formatTWD(sale.paid_amount))}</span></div>
+    ${
+      tradeInPayout > 0
+        ? `<div class="row bold"><span>Dibayar Toko (Downgrade)</span><span>${escapeHtml(formatTWD(tradeInPayout))}</span></div>`
+        : ""
+    }
   </div>
 
   ${installmentHtml}
@@ -398,6 +412,7 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
   const phone = store.phone || "0987-872-888";
   const whatsapp = store.whatsapp ? `+${store.whatsapp.replace(/\D/g, "")}` : "+886 987-872-888";
   const statusLabel = getSaleStatusLabel(sale);
+  const tradeInPayout = getTradeInPayout(sale);
   const netPayable = Math.max(
     0,
     Number(sale.total_amount || 0) - Number(sale.trade_in_amount || 0)
@@ -732,6 +747,11 @@ function buildInvoiceHtml(sale: ReceiptSaleData, store: ReceiptStoreInfo): strin
         <span>Dibayar Saat Ini</span>
         <span>${escapeHtml(formatTWD(sale.paid_amount))}</span>
       </div>
+      ${
+        tradeInPayout > 0
+          ? `<div class="line bold" style="margin-top:4px;color:#b45309;"><span>Selisih Dibayar Toko ke Pembeli</span><span>${escapeHtml(formatTWD(tradeInPayout))}</span></div>`
+          : ""
+      }
     </div>
   </div>
 
@@ -826,6 +846,7 @@ export function downloadReceiptPdf(
   const phone = store.phone || "0987-872-888";
   const whatsapp = store.whatsapp ? `+${store.whatsapp.replace(/\D/g, "")}` : "+886 987-872-888";
   const statusLabel = getSaleStatusLabel(sale);
+  const tradeInPayout = getTradeInPayout(sale);
   const netPayable = Math.max(
     0,
     Number(sale.total_amount || 0) - Number(sale.trade_in_amount || 0)
@@ -1014,6 +1035,13 @@ export function downloadReceiptPdf(
   doc.setFontSize(9.5);
   doc.text("Dibayar Saat Ini", labelX, rightY);
   doc.text(formatTWD(sale.paid_amount), valX, rightY, { align: "right" });
+  if (tradeInPayout > 0) {
+    rightY += 5;
+    doc.setTextColor(180, 83, 9);
+    doc.text("Dibayar Toko (Downgrade)", labelX, rightY);
+    doc.text(formatTWD(tradeInPayout), valX, rightY, { align: "right" });
+    doc.setTextColor(17, 24, 39);
+  }
 
   const footerY = Math.max(leftY, rightY) + 14;
   doc.setFont("helvetica", "normal");

@@ -19,6 +19,7 @@ import {
   getBranchLabel,
   getPaymentMethodLabel,
   getSaleStatusLabel,
+  getTradeInPayout,
   printReceiptDocument,
   type ReceiptPrintFormat,
   type ReceiptSaleData,
@@ -47,6 +48,7 @@ export function InvoiceReceiptDialog({
   };
   const branchLabel = getBranchLabel(sale.branch);
   const statusLabel = getSaleStatusLabel(sale);
+  const tradeInPayout = getTradeInPayout(sale);
   const netPayable = Math.max(
     0,
     Number(sale.total_amount || 0) - Number(sale.trade_in_amount || 0)
@@ -81,6 +83,7 @@ export function InvoiceReceiptDialog({
         : null,
       `*Total Tagihan: ${formatTWD(netPayable)}*`,
       `Dibayar Sekarang: ${formatTWD(sale.paid_amount)} (${getPaymentMethodLabel(sale)})`,
+      tradeInPayout > 0 ? `*Selisih Dibayar Toko ke Pembeli: ${formatTWD(tradeInPayout)}*` : null,
       sale.installment_plan
         ? `Cicilan Toko: ${sale.installment_plan.tenor_months}x @ ${formatTWD(sale.installment_plan.monthly_amount)}/bln`
         : null,
@@ -253,6 +256,12 @@ export function InvoiceReceiptDialog({
                   <span>Dibayar Sekarang</span>
                   <span>{formatTWD(sale.paid_amount)}</span>
                 </div>
+                {tradeInPayout > 0 && (
+                  <div className="flex justify-between font-bold text-amber-700">
+                    <span>Dibayar Toko (Downgrade)</span>
+                    <span>{formatTWD(tradeInPayout)}</span>
+                  </div>
+                )}
               </div>
 
               {sale.installment_plan && (
@@ -464,6 +473,12 @@ export function InvoiceReceiptDialog({
                     <span>Dibayar Saat Ini</span>
                     <span>{formatTWD(sale.paid_amount)}</span>
                   </div>
+                  {tradeInPayout > 0 && (
+                    <div className="flex justify-between font-bold text-amber-700 pt-0.5">
+                      <span>Selisih Dibayar Toko ke Pembeli</span>
+                      <span>{formatTWD(tradeInPayout)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

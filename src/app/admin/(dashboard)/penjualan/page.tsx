@@ -42,6 +42,7 @@ interface SalesSummary {
   total_cogs: number;
   gross_profit: number;
   total_paid: number;
+  total_trade_in_payout?: number;
   total_discount: number;
   refunded_amount: number;
   profit_margin: number;
@@ -304,6 +305,9 @@ export default function PenjualanPage() {
                   {summary.refunded_count > 0
                     ? `${summary.refunded_count} retur (${formatTWD(summary.refunded_amount)})`
                     : "0 transaksi retur pada periode ini"}
+                  {(summary.total_trade_in_payout ?? 0) > 0
+                    ? ` • Keluar downgrade ${formatTWD(summary.total_trade_in_payout ?? 0)}`
+                    : ""}
                 </p>
               </CardContent>
             </Card>
@@ -473,6 +477,11 @@ export default function PenjualanPage() {
                 </TableCell>
                 <TableCell className="text-xs">
                   <Badge variant="outline">{sale.payment_type === "installment" ? "Cicilan" : sale.payment_method}</Badge>
+                  {Number(sale.trade_in_payout || 0) > 0 && (
+                    <p className="text-[11px] text-amber-500 font-medium mt-1">
+                      Downgrade: -{formatTWD(sale.trade_in_payout)}
+                    </p>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Badge variant={sale.status === "completed" ? "secondary" : "destructive"}>{sale.status}</Badge>

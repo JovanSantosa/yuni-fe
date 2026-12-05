@@ -182,11 +182,15 @@ export default function KasirPosPage() {
   const discount = Number(discountAmount || 0);
   const tradeInDeduction = enableTradeIn ? Number(tradeInValue || 0) : 0;
   const totalNet = Math.max(0, subtotal - discount);
-  const payableAfterTradeIn = Math.max(0, totalNet - tradeInDeduction);
+  const rawNetAfterTradeIn = totalNet - tradeInDeduction;
+  const payableAfterTradeIn = Math.max(0, rawNetAfterTradeIn);
+  const tradeInPayout = rawNetAfterTradeIn < 0 ? Math.abs(rawNetAfterTradeIn) : 0;
+  const isDowngrade = enableTradeIn && tradeInPayout > 0;
+  const effectivePaymentType = isDowngrade ? "full" : paymentType;
 
-  const dp = paymentType === "installment" ? Number(dpAmount || 0) : payableAfterTradeIn;
+  const dp = effectivePaymentType === "installment" ? Number(dpAmount || 0) : payableAfterTradeIn;
   const principal = Math.max(0, payableAfterTradeIn - dp);
-  const fee = paymentType === "installment" ? Number(adminFee || 0) : 0;
+  const fee = effectivePaymentType === "installment" ? Number(adminFee || 0) : 0;
   const totalReceivable = principal + fee;
   const monthlyEstimate = Number(tenorMonths || 1) > 0 ? totalReceivable / Number(tenorMonths || 1) : 0;
 
@@ -195,7 +199,11 @@ export default function KasirPosPage() {
       toast.error("Keranjang masih kosong!");
       return;
     }
-    if (paymentType === "installment" && !customerId) {
+    if (enableTradeIn && (!tradeInProdId || tradeInDeduction <= 0)) {
+      toast.error("Lengkapi Model Master Masuk dan Nilai Taksiran Trade-In!");
+      return;
+    }
+    if (effectivePaymentType === "installment" && !customerId) {
       toast.error("Pilih pelanggan terlebih dahulu untuk skema cicilan toko!");
       return;
     }
@@ -208,7 +216,7 @@ export default function KasirPosPage() {
             branch,
             customer_id: customerId ? Number(customerId) : null,
             discount_amount: discount,
-            payment_type: paymentType,
+            payment_type: effectivePaymentType,
             payment_method: paymentMethod,
             account_id: selectedAccountId ? Number(selectedAccountId) : defaultCashAcc?.id,
             notes,
@@ -239,7 +247,7 @@ export default function KasirPosPage() {
             ];
           }
 
-          if (paymentType === "installment") {
+          if (effectivePaymentType === "installment") {
             payload.installment = {
               dp_amount: dp,
               tenor_months: Number(tenorMonths || 3),
@@ -259,6 +267,9 @@ export default function KasirPosPage() {
           setCart([]);
           setDiscountAmount("0");
           setEnableTradeIn(false);
+          setTradeInProdId(0);
+          setTradeInValue("0");
+          setTradeInUnit(emptyTradeInUnit());
           setCustomerId("");
           setAccountId("");
           setPaymentType("full");
@@ -561,18 +572,24 @@ export default function KasirPosPage() {
                     <Label className="text-xs">Skema Pembayaran</Label>
                     <SearchableSelect
                       size="sm"
-                      value={paymentType}
+                      value={effectivePaymentType}
                       searchable={false}
-                      onValueChange={(v) => setPaymentType(v as any)}
+                      onValueChange={(v) => {
+                        if (isDowngrade && v === "installment") {
+                          toast.info("Skema cicilan tidak berlaku untuk tukar tambah downgrade.");
+                          return;
+                        }
+                        setPaymentType(v as any);
+                      }}
                       options={[
                         { value: "full", label: "Bayar Penuh (Lunas)" },
-                        { value: "installment", label: "Cicilan Langsung ke Toko" },
+                        ...(isDowngrade ? [] : [{ value: "installment", label: "Cicilan Langsung ke Toko" }]),
                       ]}
                     />
                   </div>
                 </div>
 
-                {paymentType === "installment" && (
+                {effectivePaymentType === "installment" && (
                   <div className="p-3 rounded-lg bg-orange-500/5 border border-orange-500/30 space-y-2 text-xs">
                     <p className="font-semibold flex items-center gap-1.5 text-orange-600 dark:text-orange-400">
                       <CalendarClock className="w-3.5 h-3.5" /> Rincian Cicilan Toko
@@ -590,7 +607,9 @@ export default function KasirPosPage() {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <Label className="text-xs">Metode Terima</Label>
+                    <Label className="text-xs">
+                      {isDowngrade ? "Metode Bayar Selisih ke Pembeli" : "Metode Terima"}
+                    </Label>
                     <SearchableSelect
                       size="sm"
                       value={paymentMethod}
@@ -604,7 +623,9 @@ export default function KasirPosPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Akun Penerima Dana</Label>
+                    <Label className="text-xs">
+                      {isDowngrade ? "Akun Kas Sumber Selisih" : "Akun Penerima Dana"}
+                    </Label>
                     <SearchableSelect
                       size="sm"
                       value={selectedAccountId}
@@ -625,10 +646,23 @@ export default function KasirPosPage() {
                 <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{formatTWD(subtotal)}</span></div>
                 {discount > 0 && <div className="flex justify-between text-orange-500"><span>Diskon</span><span>-{formatTWD(discount)}</span></div>}
                 {tradeInDeduction > 0 && <div className="flex justify-between text-blue-500"><span>Potongan Trade-In</span><span>-{formatTWD(tradeInDeduction)}</span></div>}
-                <div className="flex justify-between font-bold text-lg pt-1">
-                  <span>{paymentType === "installment" ? "DP Dibayar Sekarang" : "Total Bayar"}</span>
-                  <span className="text-[var(--red)]">{formatTWD(dp)}</span>
-                </div>
+                {isDowngrade ? (
+                  <>
+                    <div className="flex justify-between text-xs text-muted-foreground pt-1">
+                      <span>Dibayar Pembeli</span>
+                      <span>{formatTWD(0)}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-lg text-amber-500 pt-0.5">
+                      <span>Selisih Dibayar Toko ke Pembeli</span>
+                      <span>{formatTWD(tradeInPayout)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between font-bold text-lg pt-1">
+                    <span>{effectivePaymentType === "installment" ? "DP Dibayar Sekarang" : "Total Bayar"}</span>
+                    <span className="text-[var(--red)]">{formatTWD(dp)}</span>
+                  </div>
+                )}
               </div>
 
               <Button className="w-full h-11" disabled={submitting || cart.length === 0} onClick={handleCheckout}>
