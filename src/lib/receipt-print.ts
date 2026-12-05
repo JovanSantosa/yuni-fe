@@ -102,6 +102,9 @@ export function getTradeInPayout(sale: ReceiptSaleData): number {
 }
 
 export function getSaleStatusLabel(sale: ReceiptSaleData): string {
+  if (sale.status === "partial_refund") {
+    return "SEBAGIAN RETUR";
+  }
   if (sale.status && sale.status !== "completed") {
     return sale.status.toUpperCase();
   }

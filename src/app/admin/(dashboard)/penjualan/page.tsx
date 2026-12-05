@@ -150,7 +150,7 @@ export default function PenjualanPage() {
 
   const [returnOpen, setReturnOpen] = useState(false);
   const [selectedSale, setSelectedSale] = useState<any>(null);
-  const [saleItemId, setSaleItemId] = useState("");
+  const [selectedItemIds, setSelectedItemIds] = useState<number[]>([]);
   const [returnType, setReturnType] = useState<"refund" | "exchange">("refund");
   const [reason, setReason] = useState("");
   const [refundAmount, setRefundAmount] = useState("");
@@ -175,22 +175,64 @@ export default function PenjualanPage() {
     );
   };
 
+  const getRefundedItemIds = (sale: any): Set<number> =>
+    new Set(
+      (sale?.returns || [])
+        .filter((r: any) => r.return_type === "refund" && r.sale_item_id)
+        .map((r: any) => Number(r.sale_item_id))
+    );
+
+  const getReturnableItems = (sale: any): any[] => {
+    const refundedIds = getRefundedItemIds(sale);
+    return (sale?.items || []).filter((it: any) => !refundedIds.has(Number(it.id)));
+  };
+
+  const getSaleRefundedTotal = (sale: any): number =>
+    (sale?.returns || [])
+      .filter((r: any) => r.return_type === "refund")
+      .reduce((sum: number, r: any) => sum + Number(r.refund_amount || 0), 0);
+
+  const computeRefundTotalForIds = (sale: any, ids: number[]): number =>
+    (sale?.items || [])
+      .filter((it: any) => ids.includes(Number(it.id)))
+      .reduce((sum: number, it: any) => sum + Number(it.subtotal || 0), 0);
+
   const openReturnModal = (sale: any) => {
     setSelectedSale(sale);
-    const firstItem = sale.items?.[0];
-    setSaleItemId(firstItem ? String(firstItem.id) : "");
-    setRefundAmount(firstItem ? String(firstItem.subtotal) : "0");
+    const returnable = getReturnableItems(sale);
+    const firstItem = returnable[0] || sale.items?.[0];
+    const initialIds = firstItem ? [Number(firstItem.id)] : [];
+    setSelectedItemIds(initialIds);
+    setRefundAmount(String(computeRefundTotalForIds(sale, initialIds)));
     setReturnType("refund");
     setReason("");
     setRestock(true);
     setAccountId(paymentAccounts[0]?.id ? String(paymentAccounts[0].id) : "");
-    setReplacementUnitId(replacementUnits[0]?.id ? String(replacementUnits[0].id) : "");
+    const branchUnits = replacementUnits.filter((u) => !sale.branch || u.branch === sale.branch);
+    setReplacementUnitId(branchUnits[0]?.id ? String(branchUnits[0].id) : "");
     setReturnOpen(true);
   };
 
+  const updateSelectedItems = (nextIds: number[]) => {
+    setSelectedItemIds(nextIds);
+    setRefundAmount(String(computeRefundTotalForIds(selectedSale, nextIds)));
+    const selected = (selectedSale?.items || []).filter((it: any) => nextIds.includes(Number(it.id)));
+    if (selected.length !== 1 || !selected[0]?.product_unit_id) {
+      setReturnType("refund");
+    }
+  };
+
+  const toggleReturnItem = (itemId: number) => {
+    const exists = selectedItemIds.includes(itemId);
+    const nextIds = exists
+      ? selectedItemIds.filter((id) => id !== itemId)
+      : [...selectedItemIds, itemId];
+    updateSelectedItems(nextIds);
+  };
+
   const submitReturn = async () => {
-    if (!selectedSale || !saleItemId || !reason) {
-      toast.error("Lengkapi item dan alasan retur.");
+    if (!selectedSale || selectedItemIds.length === 0 || !reason) {
+      toast.error("Pilih minimal 1 item dan isi alasan retur.");
       return;
     }
     await run(
@@ -200,7 +242,7 @@ export default function PenjualanPage() {
             method: "POST",
             requireAuth: true,
             body: JSON.stringify({
-              sale_item_id: Number(saleItemId),
+              sale_item_ids: selectedItemIds,
               return_type: returnType,
               reason,
               restock,
@@ -422,7 +464,8 @@ export default function PenjualanPage() {
               options={[
                 { value: "all", label: "Semua Status" },
                 { value: "completed", label: "Selesai (Completed)" },
-                { value: "refunded", label: "Retur (Refunded)" },
+                { value: "partial_refund", label: "Sebagian Retur" },
+                { value: "refunded", label: "Retur Penuh (Refunded)" },
               ]}
             />
           </div>
@@ -470,10 +513,35 @@ export default function PenjualanPage() {
                   <span className="uppercase text-muted-foreground">{sale.branch}</span>
                 </TableCell>
                 <TableCell className="text-xs">{sale.customer?.name || "Walk-in"}</TableCell>
-                <TableCell className="font-semibold">{formatTWD(sale.total_amount)}</TableCell>
+                <TableCell className="font-semibold">
+                  <p>{formatTWD(sale.total_amount)}</p>
+                  {getSaleRefundedTotal(sale) > 0 && (
+                    <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      Retur: -{formatTWD(getSaleRefundedTotal(sale))}
+                    </p>
+                  )}
+                </TableCell>
                 <TableCell className="text-xs">
-                  <p className="text-muted-foreground">HPP: {formatTWD(sale.total_cogs)}</p>
-                  <p className="font-semibold text-green-600 dark:text-green-400">Laba: {formatTWD(sale.gross_profit)}</p>
+                  {(() => {
+                    const netCogs = Number(sale.net_total_cogs ?? sale.total_cogs);
+                    const netProfit = Number(sale.net_gross_profit ?? sale.gross_profit);
+                    return (
+                      <>
+                        <p className="text-muted-foreground">HPP: {formatTWD(netCogs)}</p>
+                        <p
+                          className={`font-semibold ${
+                            netProfit > 0
+                              ? "text-green-600 dark:text-green-400"
+                              : netProfit < 0
+                                ? "text-red-500"
+                                : "text-muted-foreground"
+                          }`}
+                        >
+                          Laba: {formatTWD(netProfit)}
+                        </p>
+                      </>
+                    );
+                  })()}
                 </TableCell>
                 <TableCell className="text-xs">
                   <Badge variant="outline">{sale.payment_type === "installment" ? "Cicilan" : sale.payment_method}</Badge>
@@ -484,13 +552,28 @@ export default function PenjualanPage() {
                   )}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={sale.status === "completed" ? "secondary" : "destructive"}>{sale.status}</Badge>
+                  <Badge
+                    variant={
+                      sale.status === "completed"
+                        ? "secondary"
+                        : sale.status === "partial_refund"
+                          ? "outline"
+                          : "destructive"
+                    }
+                    className={
+                      sale.status === "partial_refund"
+                        ? "border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10"
+                        : undefined
+                    }
+                  >
+                    {sale.status === "partial_refund" ? "Sebagian Retur" : sale.status}
+                  </Badge>
                 </TableCell>
                 <TableCell className="text-right space-x-1">
                   <Button variant="ghost" size="sm" disabled={isLocked(`receipt-${sale.id}`)} onClick={() => openReceipt(sale.id)}>
                     {isLocked(`receipt-${sale.id}`) ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <ReceiptText className="w-4 h-4 mr-1" />} Struk
                   </Button>
-                  {sale.status === "completed" && (
+                  {(sale.status === "completed" || sale.status === "partial_refund") && getReturnableItems(sale).length > 0 && (
                     <Button variant="ghost" size="sm" className="text-orange-500" onClick={() => openReturnModal(sale)}>
                       <RotateCcw className="w-4 h-4 mr-1" /> Retur
                     </Button>
@@ -519,19 +602,61 @@ export default function PenjualanPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Proses Retur / Garansi ({selectedSale?.invoice_number})</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2 text-sm">
-            <div className="space-y-1">
-              <Label>Item yang Diretur</Label>
-              <SearchableSelect
-                value={saleItemId}
-                searchPlaceholder="Cari item..."
-                onValueChange={setSaleItemId}
-                options={(selectedSale?.items || []).map((it: any) => ({
-                  value: String(it.id),
-                  label: it.product?.name || "Item",
-                  badge: formatTWD(it.subtotal),
-                  description: it.product_unit?.imei_1 ? `IMEI: ${it.product_unit.imei_1}` : undefined,
-                }))}
-              />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Item yang Diretur ({selectedItemIds.length} dipilih)</Label>
+                {getReturnableItems(selectedSale).length > 1 && (
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary hover:underline"
+                    onClick={() => {
+                      const returnable = getReturnableItems(selectedSale);
+                      const allSelected = selectedItemIds.length === returnable.length;
+                      updateSelectedItems(
+                        allSelected
+                          ? [Number(returnable[0].id)]
+                          : returnable.map((it: any) => Number(it.id))
+                      );
+                    }}
+                  >
+                    {selectedItemIds.length === getReturnableItems(selectedSale).length
+                      ? "Pilih 1 Item Saja"
+                      : `Pilih Semua (${getReturnableItems(selectedSale).length} item)`}
+                  </button>
+                )}
+              </div>
+              <div className="rounded-lg border divide-y max-h-48 overflow-y-auto bg-background">
+                {getReturnableItems(selectedSale).map((it: any) => {
+                  const idNum = Number(it.id);
+                  const checked = selectedItemIds.includes(idNum);
+                  return (
+                    <label
+                      key={idNum}
+                      className={`flex items-center justify-between gap-3 px-3 py-2 cursor-pointer transition-colors hover:bg-muted/50 ${
+                        checked ? "bg-muted/40" : ""
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
+                          checked={checked}
+                          onChange={() => toggleReturnItem(idNum)}
+                        />
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm truncate">{it.product?.name || "Item"}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {it.product_unit?.imei_1
+                              ? `IMEI: ${it.product_unit.imei_1}`
+                              : `Qty: ${it.qty ?? 1} (Non-IMEI)`}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-semibold shrink-0">{formatTWD(it.subtotal)}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
             <div className="space-y-1">
               <Label>Jenis Retur</Label>
@@ -539,11 +664,21 @@ export default function PenjualanPage() {
                 value={returnType}
                 searchable={false}
                 onValueChange={(val) => setReturnType(val as any)}
-                options={[
-                  { value: "refund", label: "Refund Uang" },
-                  { value: "exchange", label: "Tukar Unit Pengganti (Garansi)" },
-                ]}
+                options={
+                  selectedItemIds.length === 1 &&
+                  (selectedSale?.items || []).find((it: any) => Number(it.id) === selectedItemIds[0])?.product_unit_id
+                    ? [
+                        { value: "refund", label: "Refund Uang" },
+                        { value: "exchange", label: "Tukar Unit Pengganti (Garansi)" },
+                      ]
+                    : [{ value: "refund", label: "Refund Uang" }]
+                }
               />
+              {selectedItemIds.length > 1 && (
+                <p className="text-[11px] text-muted-foreground">
+                  Tukar unit pengganti hanya berlaku jika memilih 1 unit IMEI.
+                </p>
+              )}
             </div>
             {returnType === "refund" ? (
               <div className="grid grid-cols-2 gap-3">
@@ -564,19 +699,21 @@ export default function PenjualanPage() {
               </div>
             ) : (
               <div className="space-y-1">
-                <Label>Unit Pengganti (Status Available)</Label>
+                <Label>Unit Pengganti (Status Available - Cabang {selectedSale?.branch?.toUpperCase()})</Label>
                 <SearchableSelect
                   value={replacementUnitId}
                   placeholder="Pilih unit pengganti..."
                   searchPlaceholder="Cari produk atau IMEI pengganti..."
                   onValueChange={setReplacementUnitId}
-                  options={replacementUnits.map((u) => ({
-                    value: String(u.id),
-                    label: u.product?.name || "Unit",
-                    badge: u.branch.toUpperCase(),
-                    description: `IMEI: ${u.imei_1 || u.serial_number || "-"}`,
-                    keywords: `${u.product?.name || ""} ${u.imei_1 || ""} ${u.serial_number || ""}`,
-                  }))}
+                  options={replacementUnits
+                    .filter((u) => !selectedSale?.branch || u.branch === selectedSale.branch)
+                    .map((u) => ({
+                      value: String(u.id),
+                      label: u.product?.name || "Unit",
+                      badge: u.branch.toUpperCase(),
+                      description: `IMEI: ${u.imei_1 || u.serial_number || "-"}`,
+                      keywords: `${u.product?.name || ""} ${u.imei_1 || ""} ${u.serial_number || ""}`,
+                    }))}
                 />
               </div>
             )}
