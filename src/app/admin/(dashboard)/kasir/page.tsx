@@ -21,6 +21,7 @@ import { InvoiceReceiptDialog, ReceiptSaleData } from "@/components/admin/Invoic
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useActionLock } from "@/hooks/useActionLock";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 
 interface CartItem {
   key: string;
@@ -53,6 +54,7 @@ const emptyTradeInUnit = (): UnitFormState => ({
 });
 
 export default function KasirPosPage() {
+  const { ta, branchLabel, accountName } = useAdminI18n();
   const [branch, setBranch] = useState<"room330" | "room281">("room330");
   const [searchUnit, setSearchUnit] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -108,7 +110,7 @@ export default function KasirPosPage() {
 
   const addUnitToCart = (unit: ProductUnit) => {
     if (cart.some((c) => c.product_unit_id === unit.id)) {
-      toast.info("Unit IMEI ini sudah ada di keranjang.");
+      toast.info(ta("kasir.toastAlreadyInCart"));
       return;
     }
     const price = Number(unit.selling_price ?? unit.product?.price ?? 0);
@@ -131,14 +133,14 @@ export default function KasirPosPage() {
   const addAccessoryToCart = (prod: Product) => {
     const branchStock = branch === "room281" ? (prod.stock_room281 || 0) : (prod.stock_room330 || 0);
     if (branchStock <= 0) {
-      toast.error(`Stok ${prod.name} di ${branch} kosong!`);
+      toast.error(ta("kasir.toastAccEmpty", { name: prod.name, branch: branchLabel(branch) }));
       return;
     }
     setCart((prev) => {
       const existing = prev.find((c) => !c.product_unit_id && c.product_id === prod.id);
       if (existing) {
         if (existing.qty >= branchStock) {
-          toast.error("Melebihi stok tersedia di cabang ini");
+          toast.error(ta("kasir.toastAccMax"));
           return prev;
         }
         return prev.map((c) => (c.key === existing.key ? { ...c, qty: c.qty + 1 } : c));
@@ -165,13 +167,13 @@ export default function KasirPosPage() {
           const res = await fetchApi(`/admin/units?status=available&branch=${branch}&search=${encodeURIComponent(imei)}`, { requireAuth: true });
           const found: ProductUnit | undefined = res.data?.find((u: ProductUnit) => u.imei_1 === imei || u.imei_2 === imei || u.serial_number === imei) || res.data?.[0];
           if (!found) {
-            toast.error(`Unit IMEI ${imei} tidak ditemukan / tidak tersedia di ${branch}`);
+            toast.error(ta("kasir.toastScanNotFound", { imei, branch: branchLabel(branch) }));
             return;
           }
           addUnitToCart(found);
-          toast.success(`Ditambahkan: ${found.product?.name} (${found.imei_1})`);
+          toast.success(ta("kasir.toastScanAdded", { name: found.product?.name || "Unit", imei: found.imei_1 || imei }));
         } catch {
-          toast.error("Gagal mencari unit berdasarkan IMEI");
+          toast.error(ta("kasir.toastScanFailed"));
         }
       },
       { key: `scan-${imei}` }
@@ -196,15 +198,15 @@ export default function KasirPosPage() {
 
   const handleCheckout = async () => {
     if (cart.length === 0) {
-      toast.error("Keranjang masih kosong!");
+      toast.error(ta("kasir.toastCartEmpty"));
       return;
     }
     if (enableTradeIn && (!tradeInProdId || tradeInDeduction <= 0)) {
-      toast.error("Lengkapi Model Master Masuk dan Nilai Taksiran Trade-In!");
+      toast.error(ta("kasir.toastIncompleteTradeIn"));
       return;
     }
     if (effectivePaymentType === "installment" && !customerId) {
-      toast.error("Pilih pelanggan terlebih dahulu untuk skema cicilan toko!");
+      toast.error(ta("kasir.toastCustomerRequired"));
       return;
     }
 
@@ -261,7 +263,7 @@ export default function KasirPosPage() {
             body: JSON.stringify(payload),
           });
 
-          toast.success("Transaksi berhasil diproses!");
+          toast.success(ta("kasir.toastCheckoutSuccess"));
           setReceiptSale(res.data);
           setReceiptOpen(true);
           setCart([]);
@@ -280,7 +282,7 @@ export default function KasirPosPage() {
           setNotes("");
           await Promise.all([mutateUnits(), mutateProducts(), mutateAccounts()]);
         } catch (e: any) {
-          toast.error("Checkout gagal", { description: e.message });
+          toast.error(ta("kasir.toastCheckoutFailed"), { description: e.message });
         }
       },
       { key: "checkout" }
@@ -302,9 +304,9 @@ export default function KasirPosPage() {
           setNewCustomerOpen(false);
           setCustName("");
           setCustPhone("");
-          toast.success("Pelanggan ditambahkan");
+          toast.success(ta("kasir.toastCustomerAdded"));
         } catch (e: any) {
-          toast.error("Gagal menambah pelanggan", { description: e.message });
+          toast.error(ta("kasir.toastCustomerFailed"), { description: e.message });
         }
       },
       { key: "quick-cust" }
@@ -315,13 +317,13 @@ export default function KasirPosPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Kasir (POS)</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{ta("kasir.title")}</h1>
           <p className="text-muted-foreground text-sm">
-            Scan IMEI kamera untuk jual unit, proses Tukar Tambah (Trade-In), maupun Cicilan Toko langsung.
+            {ta("kasir.subtitle")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Label className="text-xs font-semibold shrink-0">Cabang Kasir:</Label>
+        <div className="flex items-center gap-2" data-tour="kasir-branch">
+          <Label className="text-xs font-semibold shrink-0">{ta("kasir.branchLabel")}</Label>
           <div className="w-36">
             <SearchableSelect
               value={branch}
@@ -332,8 +334,8 @@ export default function KasirPosPage() {
                 setAccountId("");
               }}
               options={[
-                { value: "room330", label: "Room 330" },
-                { value: "room281", label: "Room 281" },
+                { value: "room330", label: ta("common.room330") },
+                { value: "room281", label: ta("common.room281") },
               ]}
             />
           </div>
@@ -343,14 +345,16 @@ export default function KasirPosPage() {
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         {/* LEFT PANE: UNIT & ACCESSORY PICKER */}
         <div className="lg:col-span-7 space-y-5">
-          <Card>
+          <Card data-tour="kasir-unit-picker">
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-base">Unit IMEI Siap Jual ({branch})</CardTitle>
-                <ImeiCameraScanner buttonLabel="Scan IMEI Masuk Keranjang" buttonVariant="default" onScan={handleCameraScanPos} />
+                <CardTitle className="text-base">{ta("kasir.unitListTitle", { branch: branchLabel(branch) })}</CardTitle>
+                <div data-tour="kasir-imei-scanner">
+                  <ImeiCameraScanner buttonLabel={ta("kasir.scanButton")} buttonVariant="default" onScan={handleCameraScanPos} />
+                </div>
               </div>
               <Input
-                placeholder="Cari IMEI, serial number, atau nama device..."
+                placeholder={ta("kasir.searchUnitPlaceholder")}
                 value={searchUnit}
                 onChange={(e) => setSearchUnit(e.target.value)}
                 className="mt-2 font-mono text-sm"
@@ -359,7 +363,7 @@ export default function KasirPosPage() {
             <CardContent className="grid sm:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto">
               {availableUnits.length === 0 ? (
                 <p className="col-span-full text-sm text-muted-foreground py-6 text-center">
-                  Tidak ada unit IMEI tersedia di {branch}.
+                  {ta("kasir.emptyUnits", { branch: branchLabel(branch) })}
                 </p>
               ) : (
                 availableUnits.map((u) => (
@@ -375,7 +379,7 @@ export default function KasirPosPage() {
                         {formatTWD(u.selling_price ?? u.product?.price ?? 0)}
                       </span>
                     </div>
-                    <p className="text-[11px] font-mono text-muted-foreground">IMEI: {u.imei_1 || u.serial_number || "-"}</p>
+                    <p className="text-[11px] font-mono text-muted-foreground">{ta("kasir.imeiLabel", { imei: u.imei_1 || u.serial_number || "-" })}</p>
                     <p className="text-[11px] text-muted-foreground">
                       {[u.storage, u.color, u.battery_health ? `BH ${u.battery_health}%` : null, u.cosmetic_grade].filter(Boolean).join(" • ")}
                     </p>
@@ -386,8 +390,8 @@ export default function KasirPosPage() {
           </Card>
 
           {accessories.length > 0 && (
-            <Card>
-              <CardHeader className="pb-3"><CardTitle className="text-base">Aksesoris & Non-IMEI</CardTitle></CardHeader>
+            <Card data-tour="kasir-accessories">
+              <CardHeader className="pb-3"><CardTitle className="text-base">{ta("kasir.accessoriesTitle")}</CardTitle></CardHeader>
               <CardContent className="grid sm:grid-cols-3 gap-2.5">
                 {accessories.map((acc) => {
                   const st = branch === "room281" ? (acc.stock_room281 || 0) : (acc.stock_room330 || 0);
@@ -402,7 +406,7 @@ export default function KasirPosPage() {
                       <p className="font-medium text-sm line-clamp-1">{acc.name}</p>
                       <div className="flex justify-between text-xs">
                         <span className="font-bold text-[var(--red)]">{formatTWD(acc.price)}</span>
-                        <span className="text-muted-foreground">Stok: {st}</span>
+                        <span className="text-muted-foreground">{ta("kasir.stockCount", { count: st })}</span>
                       </div>
                     </button>
                   );
@@ -417,21 +421,21 @@ export default function KasirPosPage() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <ShoppingCart className="w-4 h-4" /> Keranjang Transaksi ({cart.length})
+                <ShoppingCart className="w-4 h-4" /> {ta("kasir.cartTitle", { count: cart.length })}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Customer */}
-              <div className="flex gap-2 items-end">
+              <div className="flex gap-2 items-end" data-tour="kasir-customer">
                 <div className="flex-1 space-y-1">
-                  <Label className="text-xs">Pelanggan {paymentType === "installment" && <span className="text-destructive">*Wajib</span>}</Label>
+                  <Label className="text-xs">{ta("kasir.customerLabel")} {paymentType === "installment" && <span className="text-destructive">*{ta("common.required")}</span>}</Label>
                   <SearchableSelect
                     value={customerId}
-                    placeholder="-- Walk-in / Umum --"
-                    searchPlaceholder="Cari nama / HP pelanggan..."
+                    placeholder={ta("kasir.customerWalkIn")}
+                    searchPlaceholder={ta("kasir.customerSearchPlaceholder")}
                     onValueChange={setCustomerId}
                     options={[
-                      { value: "", label: "-- Walk-in / Umum --" },
+                      { value: "", label: ta("kasir.customerWalkIn") },
                       ...customers.map((c) => ({
                         value: String(c.id),
                         label: c.name,
@@ -440,16 +444,16 @@ export default function KasirPosPage() {
                     ]}
                   />
                 </div>
-                <Button type="button" variant="outline" size="icon" onClick={() => setNewCustomerOpen(true)} title="Pelanggan Baru">
+                <Button type="button" variant="outline" size="icon" onClick={() => setNewCustomerOpen(true)} title={ta("kasir.newCustomerBtnTitle")}>
                   <UserPlus className="w-4 h-4" />
                 </Button>
               </div>
 
               {/* Cart Items */}
-              <div className="space-y-2 max-h-[240px] overflow-y-auto">
+              <div className="space-y-2 max-h-[240px] overflow-y-auto" data-tour="kasir-cart-items">
                 {cart.length === 0 ? (
                   <p className="text-xs text-muted-foreground text-center py-6 border border-dashed rounded-lg">
-                    Klik unit di sebelah kiri atau scan IMEI kamera untuk menambahkan item.
+                    {ta("kasir.emptyCartHint")}
                   </p>
                 ) : (
                   cart.map((item, idx) => (
@@ -457,7 +461,7 @@ export default function KasirPosPage() {
                       <div className="flex justify-between items-start gap-2">
                         <div>
                           <p className="font-semibold text-sm">{item.name}</p>
-                          {item.imei_1 && <p className="font-mono text-muted-foreground">IMEI: {item.imei_1}</p>}
+                          {item.imei_1 && <p className="font-mono text-muted-foreground">{ta("kasir.imeiLabel", { imei: item.imei_1 })}</p>}
                           {item.specs && <p className="text-muted-foreground">{item.specs}</p>}
                         </div>
                         <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setCart((p) => p.filter((_, i) => i !== idx))}>
@@ -466,7 +470,7 @@ export default function KasirPosPage() {
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <Label className="text-[10px]">Harga (NT$)</Label>
+                          <Label className="text-[10px]">{ta("kasir.priceLabel")}</Label>
                           <Input
                             type="number"
                             className="h-7 text-xs"
@@ -475,7 +479,7 @@ export default function KasirPosPage() {
                           />
                         </div>
                         <div>
-                          <Label className="text-[10px]">Qty</Label>
+                          <Label className="text-[10px]">{ta("kasir.qtyLabel")}</Label>
                           <Input
                             type="number"
                             min={1}
@@ -487,7 +491,7 @@ export default function KasirPosPage() {
                           />
                         </div>
                         <div>
-                          <Label className="text-[10px]">Garansi (Hari)</Label>
+                          <Label className="text-[10px]">{ta("kasir.warrantyDaysLabel")}</Label>
                           <Input
                             type="number"
                             min={0}
@@ -503,10 +507,10 @@ export default function KasirPosPage() {
               </div>
 
               {/* Trade-In Toggle */}
-              <div className="p-3 rounded-lg border space-y-3">
+              <div className="p-3 rounded-lg border space-y-3" data-tour="kasir-trade-in">
                 <label className="flex items-center justify-between cursor-pointer">
                   <span className="text-xs font-semibold flex items-center gap-1.5">
-                    <Repeat className="w-3.5 h-3.5 text-blue-500" /> Tukar Tambah (Trade-In HP Pembeli)
+                    <Repeat className="w-3.5 h-3.5 text-blue-500" /> {ta("kasir.tradeInToggle")}
                   </span>
                   <input type="checkbox" checked={enableTradeIn} onChange={(e) => setEnableTradeIn(e.target.checked)} />
                 </label>
@@ -530,20 +534,20 @@ export default function KasirPosPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <Label className="text-xs">Model Master Masuk</Label>
+                          <Label className="text-xs">{ta("kasir.tradeInModelLabel")}</Label>
                           <button
                             type="button"
                             onClick={() => setQuickProductOpen(true)}
                             className="text-[11px] font-medium text-[var(--red)] hover:underline cursor-pointer"
                           >
-                            + Produk Baru
+                            {ta("kasir.tradeInAddProduct")}
                           </button>
                         </div>
                         <SearchableSelect
                           size="sm"
                           value={tradeInProdId ? String(tradeInProdId) : ""}
-                          placeholder="-- Pilih Model --"
-                          searchPlaceholder="Cari model produk..."
+                          placeholder={ta("kasir.tradeInModelPlaceholder")}
+                          searchPlaceholder={ta("kasir.tradeInModelSearch")}
                           onValueChange={(v) => setTradeInProdId(Number(v))}
                           options={allProducts.map((p) => ({
                             value: String(p.id),
@@ -552,7 +556,7 @@ export default function KasirPosPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs">Nilai Taksiran Potongan (NT$)</Label>
+                        <Label className="text-xs">{ta("kasir.tradeInValueLabel")}</Label>
                         <Input type="number" className="h-8 text-xs" value={tradeInValue} onChange={(e) => setTradeInValue(e.target.value)} />
                       </div>
                     </div>
@@ -562,28 +566,28 @@ export default function KasirPosPage() {
               </div>
 
               {/* Payment Scheme */}
-              <div className="space-y-3 border-t pt-3">
+              <div className="space-y-3 border-t pt-3" data-tour="kasir-payment">
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <Label className="text-xs">Diskon (NT$)</Label>
+                    <Label className="text-xs">{ta("kasir.discountLabel")}</Label>
                     <Input type="number" min={0} value={discountAmount} onChange={(e) => setDiscountAmount(e.target.value)} className="h-8 text-xs" />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Skema Pembayaran</Label>
+                    <Label className="text-xs">{ta("kasir.paymentSchemeLabel")}</Label>
                     <SearchableSelect
                       size="sm"
                       value={effectivePaymentType}
                       searchable={false}
                       onValueChange={(v) => {
                         if (isDowngrade && v === "installment") {
-                          toast.info("Skema cicilan tidak berlaku untuk tukar tambah downgrade.");
+                          toast.info(ta("kasir.toastInstallmentDowngrade"));
                           return;
                         }
                         setPaymentType(v as any);
                       }}
                       options={[
-                        { value: "full", label: "Bayar Penuh (Lunas)" },
-                        ...(isDowngrade ? [] : [{ value: "installment", label: "Cicilan Langsung ke Toko" }]),
+                        { value: "full", label: ta("kasir.schemeFull") },
+                        ...(isDowngrade ? [] : [{ value: "installment", label: ta("kasir.schemeInstallment") }]),
                       ]}
                     />
                   </div>
@@ -592,15 +596,16 @@ export default function KasirPosPage() {
                 {effectivePaymentType === "installment" && (
                   <div className="p-3 rounded-lg bg-orange-500/5 border border-orange-500/30 space-y-2 text-xs">
                     <p className="font-semibold flex items-center gap-1.5 text-orange-600 dark:text-orange-400">
-                      <CalendarClock className="w-3.5 h-3.5" /> Rincian Cicilan Toko
+                      <CalendarClock className="w-3.5 h-3.5" /> {ta("kasir.installmentDetailTitle")}
                     </p>
                     <div className="grid grid-cols-3 gap-2">
-                      <div><Label className="text-[10px]">DP Awal (NT$)</Label><Input type="number" className="h-7 text-xs" value={dpAmount} onChange={(e) => setDpAmount(e.target.value)} /></div>
-                      <div><Label className="text-[10px]">Tenor (Bulan)</Label><Input type="number" min={1} className="h-7 text-xs" value={tenorMonths} onChange={(e) => setTenorMonths(e.target.value)} /></div>
-                      <div><Label className="text-[10px]">Admin/Bunga (NT$)</Label><Input type="number" min={0} className="h-7 text-xs" value={adminFee} onChange={(e) => setAdminFee(e.target.value)} /></div>
+                      <div><Label className="text-[10px]">{ta("kasir.dpLabel")}</Label><Input type="number" className="h-7 text-xs" value={dpAmount} onChange={(e) => setDpAmount(e.target.value)} /></div>
+                      <div><Label className="text-[10px]">{ta("kasir.tenorLabel")}</Label><Input type="number" min={1} className="h-7 text-xs" value={tenorMonths} onChange={(e) => setTenorMonths(e.target.value)} /></div>
+                      <div><Label className="text-[10px]">{ta("kasir.adminFeeLabel")}</Label><Input type="number" min={0} className="h-7 text-xs" value={adminFee} onChange={(e) => setAdminFee(e.target.value)} /></div>
                     </div>
                     <p className="text-muted-foreground">
-                      Piutang: <strong className="text-foreground">{formatTWD(totalReceivable)}</strong> • Est. <strong className="text-foreground">{formatTWD(monthlyEstimate)}/bulan</strong>
+                      {ta("kasir.receivableSummary")} <strong className="text-foreground">{formatTWD(totalReceivable)}</strong> •{" "}
+                      <strong className="text-foreground">{ta("kasir.monthlyEstimate", { amount: formatTWD(monthlyEstimate) })}</strong>
                     </p>
                   </div>
                 )}
@@ -608,7 +613,7 @@ export default function KasirPosPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
                     <Label className="text-xs">
-                      {isDowngrade ? "Metode Bayar Selisih ke Pembeli" : "Metode Terima"}
+                      {isDowngrade ? ta("kasir.methodOutLabel") : ta("kasir.methodInLabel")}
                     </Label>
                     <SearchableSelect
                       size="sm"
@@ -616,24 +621,24 @@ export default function KasirPosPage() {
                       searchable={false}
                       onValueChange={(v) => setPaymentMethod(v as any)}
                       options={[
-                        { value: "cash", label: "Cash TWD" },
-                        { value: "transfer", label: "Transfer Bank" },
-                        { value: "linepay", label: "Line Pay / QR" },
+                        { value: "cash", label: ta("common.cash") },
+                        { value: "transfer", label: ta("common.transfer") },
+                        { value: "linepay", label: ta("common.linepay") },
                       ]}
                     />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">
-                      {isDowngrade ? "Akun Kas Sumber Selisih" : "Akun Penerima Dana"}
+                      {isDowngrade ? ta("kasir.accountOutLabel") : ta("kasir.accountInLabel")}
                     </Label>
                     <SearchableSelect
                       size="sm"
                       value={selectedAccountId}
-                      searchPlaceholder="Cari akun..."
+                      searchPlaceholder={ta("kasir.accountSearch")}
                       onValueChange={setAccountId}
                       options={paymentAccounts.map((a) => ({
                         value: String(a.id),
-                        label: a.name,
+                        label: accountName(a),
                         badge: formatTWD(a.balance),
                       }))}
                     />
@@ -642,31 +647,31 @@ export default function KasirPosPage() {
               </div>
 
               {/* Totals */}
-              <div className="border-t pt-3 space-y-1 text-sm">
-                <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{formatTWD(subtotal)}</span></div>
-                {discount > 0 && <div className="flex justify-between text-orange-500"><span>Diskon</span><span>-{formatTWD(discount)}</span></div>}
-                {tradeInDeduction > 0 && <div className="flex justify-between text-blue-500"><span>Potongan Trade-In</span><span>-{formatTWD(tradeInDeduction)}</span></div>}
+              <div className="border-t pt-3 space-y-1 text-sm" data-tour="kasir-totals">
+                <div className="flex justify-between text-muted-foreground"><span>{ta("kasir.subtotalLabel")}</span><span>{formatTWD(subtotal)}</span></div>
+                {discount > 0 && <div className="flex justify-between text-orange-500"><span>{ta("kasir.discountSummaryLabel")}</span><span>-{formatTWD(discount)}</span></div>}
+                {tradeInDeduction > 0 && <div className="flex justify-between text-blue-500"><span>{ta("kasir.tradeInDeductionLabel")}</span><span>-{formatTWD(tradeInDeduction)}</span></div>}
                 {isDowngrade ? (
                   <>
                     <div className="flex justify-between text-xs text-muted-foreground pt-1">
-                      <span>Dibayar Pembeli</span>
+                      <span>{ta("kasir.buyerPaidLabel")}</span>
                       <span>{formatTWD(0)}</span>
                     </div>
                     <div className="flex justify-between font-bold text-lg text-amber-500 pt-0.5">
-                      <span>Selisih Dibayar Toko ke Pembeli</span>
+                      <span>{ta("kasir.downgradePayoutLabel")}</span>
                       <span>{formatTWD(tradeInPayout)}</span>
                     </div>
                   </>
                 ) : (
                   <div className="flex justify-between font-bold text-lg pt-1">
-                    <span>{effectivePaymentType === "installment" ? "DP Dibayar Sekarang" : "Total Bayar"}</span>
+                    <span>{effectivePaymentType === "installment" ? ta("kasir.dpPaidNowLabel") : ta("kasir.totalDueLabel")}</span>
                     <span className="text-[var(--red)]">{formatTWD(dp)}</span>
                   </div>
                 )}
               </div>
 
-              <Button className="w-full h-11" disabled={submitting || cart.length === 0} onClick={handleCheckout}>
-                {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Proses Checkout & Cetak Struk
+              <Button data-tour="kasir-checkout-btn" className="w-full h-11" disabled={submitting || cart.length === 0} onClick={handleCheckout}>
+                {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} {ta("kasir.checkoutBtn")}
               </Button>
             </CardContent>
           </Card>
@@ -676,14 +681,14 @@ export default function KasirPosPage() {
       {/* Quick Customer Modal */}
       <Dialog open={newCustomerOpen} onOpenChange={setNewCustomerOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Tambah Pelanggan Cepat</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{ta("kasir.quickCustomerTitle")}</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2">
-            <div className="space-y-1"><Label>Nama Pelanggan</Label><Input value={custName} onChange={(e) => setCustName(e.target.value)} /></div>
-            <div className="space-y-1"><Label>No. HP / WhatsApp</Label><Input value={custPhone} onChange={(e) => setCustPhone(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("kasir.quickCustomerName")}</Label><Input value={custName} onChange={(e) => setCustName(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("kasir.quickCustomerPhone")}</Label><Input value={custPhone} onChange={(e) => setCustPhone(e.target.value)} /></div>
             <div className="flex justify-end">
               <Button onClick={quickAddCustomer} disabled={addingCustomer || !custName.trim()}>
                 {addingCustomer && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-                Simpan
+                {ta("common.save")}
               </Button>
             </div>
           </div>

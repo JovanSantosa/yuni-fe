@@ -17,12 +17,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Plus, Trash2, Loader2, CreditCard, Archive, Truck, UserCheck, ImagePlus, X } from "lucide-react";
 import { formatTWD } from "@/components/shared/ProductCard";
-import { formatDateID, toLocalDateInput } from "@/lib/date";
+import { toLocalDateInput } from "@/lib/date";
 import { ImeiFieldLookup } from "@/components/admin/ImeiFieldLookup";
 import { UnitQuickChips, UnitFormState } from "@/components/admin/UnitQuickChips";
 import { QuickCreateProductDialog } from "@/components/admin/QuickCreateProductDialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useActionLock } from "@/hooks/useActionLock";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 
 interface StagedPhoto {
   file: File;
@@ -59,6 +60,7 @@ const newEmptyUnit = (): UnitFormState => ({
 });
 
 function PembelianContent() {
+  const { ta, fmtDate, branchLabel, accountName } = useAdminI18n();
   const searchParams = useSearchParams();
   const initialProductIdParam = Number(searchParams.get("product_id") || 0);
 
@@ -148,7 +150,7 @@ function PembelianContent() {
     updateItem(idx, (prev) => {
       const remaining = Math.max(0, 5 - prev.unitPhotos.length);
       if (remaining === 0) {
-        toast.info("Maksimal 5 foto per unit.");
+        toast.info(ta("pembelian.toastMaxUnitPhotos"));
         return prev;
       }
       const next = incoming.slice(0, remaining).map((file) => ({
@@ -183,7 +185,7 @@ function PembelianContent() {
 
   const handleCreatePurchase = async () => {
     if (items.length === 0) {
-      toast.error("Tambahkan minimal 1 item barang masuk.");
+      toast.error(ta("pembelian.toastMinOneItem"));
       return;
     }
 
@@ -263,12 +265,12 @@ function PembelianContent() {
           }
 
           if (photoErrorCount > 0) {
-            toast.warning("Stok masuk tersimpan, tetapi sebagian foto unit gagal diupload. Anda bisa menguploadnya lewat menu Etalase -> Unit IMEI.");
+            toast.warning(ta("pembelian.toastPartialPhotoErr"));
           } else {
             toast.success(
               isOpening
-                ? "Stok Awal berhasil dimasukkan ke gudang & Neraca!"
-                : "Pembelian stok masuk berhasil dicatat & dijurnal!"
+                ? ta("pembelian.toastOpeningSaved")
+                : ta("pembelian.toastPurchaseSaved")
             );
           }
           setItems([]);
@@ -276,7 +278,7 @@ function PembelianContent() {
           setPaidAmount("");
           await Promise.all([mutatePurchases(), mutateProducts(), mutateAccounts()]);
         } catch (e: any) {
-          toast.error("Gagal mencatat barang masuk", { description: e.message });
+          toast.error(ta("pembelian.toastCreateFailed"), { description: e.message });
         }
       },
       { key: "create-purchase" }
@@ -297,11 +299,11 @@ function PembelianContent() {
               account_id: Number(debtPayAccountId || paymentAccounts[0]?.id),
             }),
           });
-          toast.success("Pembayaran hutang supplier berhasil!");
+          toast.success(ta("pembelian.toastDebtPaid"));
           setDebtDialogOpen(false);
           await Promise.all([mutatePurchases(), mutateAccounts()]);
         } catch (e: any) {
-          toast.error("Gagal bayar hutang", { description: e.message });
+          toast.error(ta("pembelian.toastDebtFailed"), { description: e.message });
         }
       },
       { key: "pay-debt" }
@@ -309,30 +311,30 @@ function PembelianContent() {
   };
 
   const sourceLabel = (t: string) => {
-    if (t === "opening_stock") return "Stok Awal";
-    if (t === "customer_buyback") return "Buyback Customer";
-    return "Pembelian Supplier";
+    if (t === "opening_stock") return ta("common.opening_stock");
+    if (t === "customer_buyback") return ta("common.customer_buyback");
+    return ta("pembelian.sourceSupplierTitle");
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Stok Masuk & Pembelian</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{ta("pembelian.title")}</h1>
         <p className="text-muted-foreground mt-1">
-          Satu pintu untuk mencatat seluruh barang masuk: Stok Awal yang sudah ada, Pembelian dari Supplier, maupun Buyback HP bekas pelanggan.
+          {ta("pembelian.subtitle")}
         </p>
       </div>
 
       <Tabs defaultValue="new">
         <TabsList>
-          <TabsTrigger value="new">Input Barang Masuk</TabsTrigger>
-          <TabsTrigger value="history">Riwayat & Hutang Supplier ({purchases.length})</TabsTrigger>
+          <TabsTrigger value="new">{ta("pembelian.tabNew")}</TabsTrigger>
+          <TabsTrigger value="history">{ta("pembelian.tabHistory", { count: purchases.length })}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="new" className="space-y-6 pt-4">
           {/* STEP 1: SELECT TYPE */}
           <Card>
-            <CardHeader><CardTitle className="text-base">1. Keterangan Sumber Barang Masuk</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">{ta("pembelian.step1Title")}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="grid sm:grid-cols-3 gap-3">
                 <button
@@ -346,9 +348,9 @@ function PembelianContent() {
                 >
                   <Archive className="w-5 h-5 text-[var(--red)] shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-sm">Stok Awal (Sudah Ada)</p>
+                    <p className="font-semibold text-sm">{ta("pembelian.sourceOpeningTitle")}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Catat stok lama toko tanpa memotong uang kas (masuk Modal Awal di Neraca).
+                      {ta("pembelian.sourceOpeningDesc")}
                     </p>
                   </div>
                 </button>
@@ -364,9 +366,9 @@ function PembelianContent() {
                 >
                   <Truck className="w-5 h-5 text-[var(--red)] shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-sm">Pembelian Supplier</p>
+                    <p className="font-semibold text-sm">{ta("pembelian.sourceSupplierTitle")}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Kulakan dari distributor/supplier (Lunas potong kas atau Tempo hutang).
+                      {ta("pembelian.sourceSupplierDesc")}
                     </p>
                   </div>
                 </button>
@@ -382,9 +384,9 @@ function PembelianContent() {
                 >
                   <UserCheck className="w-5 h-5 text-[var(--red)] shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-sm">Buyback Pelanggan</p>
+                    <p className="font-semibold text-sm">{ta("pembelian.sourceBuybackTitle")}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Beli HP bekas langsung dari pelanggan di konter (potong kas/bank).
+                      {ta("pembelian.sourceBuybackDesc")}
                     </p>
                   </div>
                 </button>
@@ -393,14 +395,14 @@ function PembelianContent() {
               <div className="grid sm:grid-cols-3 gap-4 pt-2">
                 {sourceType === "supplier" && (
                   <div className="space-y-1">
-                    <Label className="text-xs">Supplier</Label>
+                    <Label className="text-xs">{ta("pembelian.supplierLabel")}</Label>
                     <SearchableSelect
                       value={supplierId}
-                      placeholder="-- Supplier Umum --"
-                      searchPlaceholder="Cari nama supplier..."
+                      placeholder={ta("pembelian.supplierPlaceholder")}
+                      searchPlaceholder={ta("pembelian.supplierSearch")}
                       onValueChange={setSupplierId}
                       options={[
-                        { value: "", label: "-- Supplier Umum --" },
+                        { value: "", label: ta("pembelian.supplierPlaceholder") },
                         ...suppliers.map((s) => ({
                           value: String(s.id),
                           label: s.name,
@@ -412,14 +414,14 @@ function PembelianContent() {
                 )}
                 {sourceType === "customer_buyback" && (
                   <div className="space-y-1">
-                    <Label className="text-xs">Pelanggan Penjual</Label>
+                    <Label className="text-xs">{ta("pembelian.customerSellerLabel")}</Label>
                     <SearchableSelect
                       value={customerId}
-                      placeholder="-- Penjual Walk-in --"
-                      searchPlaceholder="Cari pelanggan / no HP..."
+                      placeholder={ta("pembelian.customerSellerPlaceholder")}
+                      searchPlaceholder={ta("pembelian.customerSellerSearch")}
                       onValueChange={setCustomerId}
                       options={[
-                        { value: "", label: "-- Penjual Walk-in --" },
+                        { value: "", label: ta("pembelian.customerSellerPlaceholder") },
                         ...customers.map((c) => ({
                           value: String(c.id),
                           label: c.name,
@@ -430,19 +432,19 @@ function PembelianContent() {
                   </div>
                 )}
                 <div className="space-y-1">
-                  <Label className="text-xs">Masuk ke Cabang</Label>
+                  <Label className="text-xs">{ta("pembelian.branchToLabel")}</Label>
                   <SearchableSelect
                     value={branch}
                     searchable={false}
                     onValueChange={(val) => setBranch(val as any)}
                     options={[
-                      { value: "room330", label: "Room 330" },
-                      { value: "room281", label: "Room 281" },
+                      { value: "room330", label: ta("common.room330") },
+                      { value: "room281", label: ta("common.room281") },
                     ]}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Tanggal Masuk</Label>
+                  <Label className="text-xs">{ta("pembelian.dateInLabel")}</Label>
                   <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
                 </div>
               </div>
@@ -452,13 +454,13 @@ function PembelianContent() {
           {/* STEP 2: ITEMS */}
           <Card>
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <CardTitle className="text-base">2. Daftar Barang & Scan IMEI</CardTitle>
+              <CardTitle className="text-base">{ta("pembelian.step2Title")}</CardTitle>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="w-64 sm:w-72">
                   <SearchableSelect
                     value={selectedProdId ? String(selectedProdId) : ""}
-                    placeholder="-- Pilih Produk Katalog --"
-                    searchPlaceholder="Cari produk katalog..."
+                    placeholder={ta("pembelian.catalogSelectPlaceholder")}
+                    searchPlaceholder={ta("pembelian.catalogSelectSearch")}
                     onValueChange={(val) => setSelectedProdId(Number(val))}
                     options={products.map((p) => ({
                       value: String(p.id),
@@ -468,16 +470,16 @@ function PembelianContent() {
                     }))}
                   />
                 </div>
-                <Button type="button" size="sm" variant="outline" onClick={() => setQuickProductOpen(true)}><Plus className="w-4 h-4 mr-1" /> Produk Baru</Button>
-                <Button type="button" size="sm" onClick={() => addDraftItem()}><Plus className="w-4 h-4 mr-1" /> Tambah Baris</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setQuickProductOpen(true)}><Plus className="w-4 h-4 mr-1" /> {ta("pembelian.newProductBtn")}</Button>
+                <Button type="button" size="sm" onClick={() => addDraftItem()}><Plus className="w-4 h-4 mr-1" /> {ta("pembelian.addRowBtn")}</Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {items.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8 border border-dashed rounded-lg">
                   {products.length === 0
-                    ? 'Belum ada produk katalog. Klik "Produk Baru" untuk membuat model, lalu lengkapi detail & foto unit!'
-                    : 'Pilih produk lalu klik "Tambah Baris" (atau klik "Produk Baru" jika model belum ada).'}
+                    ? ta("pembelian.emptyCatalogHint")
+                    : ta("pembelian.emptyDraftHint")}
                 </p>
               ) : (
                 items.map((item, idx) => (
@@ -489,7 +491,7 @@ function PembelianContent() {
                           <SearchableSelect
                             size="sm"
                             value={String(item.product_id)}
-                            searchPlaceholder="Cari produk..."
+                            searchPlaceholder={ta("pembelian.productSearch")}
                             onValueChange={(val) => {
                               const p = products.find((pr) => pr.id === Number(val));
                               if (p) {
@@ -548,18 +550,18 @@ function PembelianContent() {
                         <UnitQuickChips
                           unit={item.unit}
                           onChange={(nextUnit) => updateItem(idx, { unit: nextUnit })}
-                          sellingPriceLabel="Harga Jual Unit (NT$, Opsional)"
-                          sellingPricePlaceholder="Kosongkan untuk ikut harga katalog"
+                          sellingPriceLabel={ta("pembelian.sellingPriceUnitLabel")}
+                          sellingPricePlaceholder={ta("pembelian.sellingPriceUnitPh")}
                         />
                         <div className="space-y-2 pt-2 border-t border-border/60">
                           <div className="flex items-center justify-between gap-2">
                             <Label className="text-xs flex items-center gap-1.5">
                               <ImagePlus className="w-3.5 h-3.5 text-[var(--red)]" />
-                              Foto Fisik Unit ({item.unitPhotos.length}/5)
+                              {ta("pembelian.unitPhotosLabel", { count: item.unitPhotos.length })}
                             </Label>
                             {item.unitPhotos.length < 5 && (
                               <label className="text-xs font-medium text-[var(--red)] hover:underline cursor-pointer">
-                                + Pilih Foto Unit
+                                {ta("pembelian.addUnitPhotosBtn")}
                                 <input
                                   type="file"
                                   multiple
@@ -583,7 +585,7 @@ function PembelianContent() {
                                     type="button"
                                     onClick={() => handleRemoveUnitPhoto(idx, pIdx)}
                                     className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-destructive cursor-pointer"
-                                    title="Hapus foto"
+                                    title={ta("pembelian.removePhotoTitle")}
                                   >
                                     <X className="w-3 h-3" />
                                   </button>
@@ -596,15 +598,15 @@ function PembelianContent() {
                     ) : (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         <div className="space-y-1">
-                          <Label className="text-xs">Qty Masuk</Label>
+                          <Label className="text-xs">{ta("pembelian.qtyInLabel")}</Label>
                           <Input type="number" min={1} value={item.qty} onChange={(e) => updateItem(idx, { qty: Number(e.target.value) })} />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">Harga Modal Satuan (NT$)</Label>
+                          <Label className="text-xs">{ta("pembelian.unitCostLabel")}</Label>
                           <Input type="number" min={0} value={item.unit_cost} onChange={(e) => updateItem(idx, { unit_cost: e.target.value })} />
                         </div>
                         <div className="space-y-1 flex flex-col justify-end">
-                          <p className="text-xs text-muted-foreground">Subtotal: <strong className="text-foreground">{formatTWD(Number(item.unit_cost || 0) * item.qty)}</strong></p>
+                          <p className="text-xs text-muted-foreground">{ta("pembelian.subtotalLabel")} <strong className="text-foreground">{formatTWD(Number(item.unit_cost || 0) * item.qty)}</strong></p>
                         </div>
                       </div>
                     )}
@@ -619,36 +621,36 @@ function PembelianContent() {
             <CardContent className="pt-6 space-y-4">
               {sourceType === "opening_stock" ? (
                 <div className="p-3.5 rounded-lg border bg-muted/30 text-xs text-muted-foreground">
-                  Mode <strong>Stok Awal</strong>: Nilai modal barang masuk ({formatTWD(totalAmount)}) akan dicatat sebagai <strong>Persediaan = Modal Awal Owner</strong> di Neraca tanpa mengurangi kas/bank toko.
+                  {ta("pembelian.openingModeNotice", { amount: formatTWD(totalAmount) })}
                 </div>
               ) : (
                 <div className="grid sm:grid-cols-3 gap-4">
                   <div className="space-y-1">
-                    <Label className="text-xs">Sumber Kas / Bank Pembayaran</Label>
+                    <Label className="text-xs">{ta("pembelian.paymentAccountLabel")}</Label>
                     <SearchableSelect
                       value={accountId || (paymentAccounts[0]?.id ? String(paymentAccounts[0].id) : "")}
-                      placeholder="Pilih akun..."
-                      searchPlaceholder="Cari akun kas/bank..."
+                      placeholder={ta("pembelian.paymentAccountPlaceholder")}
+                      searchPlaceholder={ta("pembelian.paymentAccountSearch")}
                       onValueChange={setAccountId}
                       options={paymentAccounts.map((a) => ({
                         value: String(a.id),
-                        label: a.name,
+                        label: accountName(a),
                         badge: formatTWD(a.balance),
-                        description: `Kode Akun: ${a.code}`,
+                        description: ta("pembelian.accountCodePrefix", { code: a.code }),
                       }))}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs">Status Pembayaran</Label>
+                    <Label className="text-xs">{ta("pembelian.paymentStatusLabel")}</Label>
                     <div className="flex gap-4 pt-1 text-sm">
-                      <label className="flex items-center gap-1.5 cursor-pointer"><input type="radio" checked={payFull} onChange={() => setPayFull(true)} /> Lunas</label>
-                      <label className="flex items-center gap-1.5 cursor-pointer"><input type="radio" checked={!payFull} onChange={() => setPayFull(false)} /> Tempo / DP</label>
+                      <label className="flex items-center gap-1.5 cursor-pointer"><input type="radio" checked={payFull} onChange={() => setPayFull(true)} /> {ta("pembelian.payFullRadio")}</label>
+                      <label className="flex items-center gap-1.5 cursor-pointer"><input type="radio" checked={!payFull} onChange={() => setPayFull(false)} /> {ta("pembelian.payDebtRadio")}</label>
                     </div>
                   </div>
                   {!payFull && (
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1"><Label className="text-xs">Dibayar (NT$)</Label><Input type="number" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} placeholder="0" /></div>
-                      <div className="space-y-1"><Label className="text-xs">Jatuh Tempo</Label><Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
+                      <div className="space-y-1"><Label className="text-xs">{ta("pembelian.paidAmountLabel")}</Label><Input type="number" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} placeholder="0" /></div>
+                      <div className="space-y-1"><Label className="text-xs">{ta("pembelian.dueDateLabel")}</Label><Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
                     </div>
                   )}
                 </div>
@@ -657,13 +659,13 @@ function PembelianContent() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t">
                 <div>
                   <p className="text-xs text-muted-foreground">
-                    Total Nilai Modal ({sourceLabel(sourceType)})
+                    {ta("pembelian.totalCapitalLabel", { source: sourceLabel(sourceType) })}
                   </p>
                   <p className="text-2xl font-bold text-[var(--red)]">{formatTWD(totalAmount)}</p>
                 </div>
                 <Button size="lg" onClick={handleCreatePurchase} disabled={isCreatingPurchase || items.length === 0}>
                   {isCreatingPurchase && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  {sourceType === "opening_stock" ? "Simpan Stok Awal" : "Simpan Pembelian & Update Stok"}
+                  {sourceType === "opening_stock" ? ta("pembelian.saveOpeningBtn") : ta("pembelian.savePurchaseBtn")}
                 </Button>
               </div>
             </CardContent>
@@ -675,13 +677,13 @@ function PembelianContent() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Nomor</TableHead>
-                  <TableHead>Jenis & Cabang</TableHead>
-                  <TableHead>Tanggal</TableHead>
-                  <TableHead>Total Nilai</TableHead>
-                  <TableHead>Dibayar</TableHead>
-                  <TableHead>Sisa Hutang</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableHead>{ta("pembelian.colNumber")}</TableHead>
+                  <TableHead>{ta("pembelian.colTypeBranch")}</TableHead>
+                  <TableHead>{ta("pembelian.colDate")}</TableHead>
+                  <TableHead>{ta("pembelian.colTotal")}</TableHead>
+                  <TableHead>{ta("pembelian.colPaid")}</TableHead>
+                  <TableHead>{ta("pembelian.colDebt")}</TableHead>
+                  <TableHead className="text-right">{ta("pembelian.colActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -690,23 +692,23 @@ function PembelianContent() {
                     <TableCell className="font-mono text-xs font-medium">{po.invoice_number}</TableCell>
                     <TableCell className="text-xs">
                       <p className="font-medium">{po.supplier?.name || po.customer?.name || sourceLabel(po.source_type)}</p>
-                      <span className="text-muted-foreground uppercase">{po.branch} • {sourceLabel(po.source_type)}</span>
+                      <span className="text-muted-foreground uppercase">{branchLabel(po.branch)} • {sourceLabel(po.source_type)}</span>
                     </TableCell>
                     <TableCell className="text-xs">
-                      <p>{formatDateID(po.purchase_date)}</p>
+                      <p>{fmtDate(po.purchase_date)}</p>
                       {po.due_date && Number(po.remaining_debt) > 0 && (
-                        <span className="text-[11px] text-orange-500">Tempo: {formatDateID(po.due_date)}</span>
+                        <span className="text-[11px] text-orange-500">{ta("pembelian.duePrefix", { date: fmtDate(po.due_date) })}</span>
                       )}
                     </TableCell>
                     <TableCell className="font-medium">{formatTWD(po.total_amount)}</TableCell>
                     <TableCell>{formatTWD(po.paid_amount)}</TableCell>
                     <TableCell>
                       {po.source_type === "opening_stock" ? (
-                        <Badge variant="secondary">Stok Awal</Badge>
+                        <Badge variant="secondary">{ta("pembelian.badgeOpeningStock")}</Badge>
                       ) : Number(po.remaining_debt) > 0 ? (
                         <Badge variant="destructive">{formatTWD(po.remaining_debt)}</Badge>
                       ) : (
-                        <Badge variant="outline" className="text-green-600">Lunas</Badge>
+                        <Badge variant="outline" className="text-green-600">{ta("pembelian.badgePaid")}</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
@@ -721,7 +723,7 @@ function PembelianContent() {
                             setDebtDialogOpen(true);
                           }}
                         >
-                          <CreditCard className="w-3.5 h-3.5 mr-1" /> Bayar Hutang
+                          <CreditCard className="w-3.5 h-3.5 mr-1" /> {ta("pembelian.payDebtBtn")}
                         </Button>
                       )}
                     </TableCell>
@@ -735,20 +737,20 @@ function PembelianContent() {
 
       <Dialog open={debtDialogOpen} onOpenChange={setDebtDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Bayar Hutang Supplier ({payingPurchase?.invoice_number})</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{ta("pembelian.payDebtDialogTitle", { invoice: payingPurchase?.invoice_number || "-" })}</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2">
-            <div className="space-y-1"><Label>Nominal Pembayaran (NT$)</Label><Input type="number" value={debtPayAmount} onChange={(e) => setDebtPayAmount(e.target.value)} /></div>
-            <div className="space-y-1"><Label>Tanggal Bayar</Label><Input type="date" value={debtPayDate} onChange={(e) => setDebtPayDate(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("pembelian.payDebtAmountLabel")}</Label><Input type="number" value={debtPayAmount} onChange={(e) => setDebtPayAmount(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("pembelian.payDebtDateLabel")}</Label><Input type="date" value={debtPayDate} onChange={(e) => setDebtPayDate(e.target.value)} /></div>
             <div className="space-y-1">
-              <Label>Dari Akun Kas/Bank</Label>
+              <Label>{ta("pembelian.payDebtAccountLabel")}</Label>
               <SearchableSelect
                 value={debtPayAccountId}
-                placeholder="Pilih akun pembayaran..."
-                searchPlaceholder="Cari akun kas/bank..."
+                placeholder={ta("pembelian.payDebtAccountPlaceholder")}
+                searchPlaceholder={ta("pembelian.paymentAccountSearch")}
                 onValueChange={setDebtPayAccountId}
                 options={paymentAccounts.map((a) => ({
                   value: String(a.id),
-                  label: a.name,
+                  label: accountName(a),
                   badge: formatTWD(a.balance),
                 }))}
               />
@@ -756,7 +758,7 @@ function PembelianContent() {
             <div className="flex justify-end">
               <Button onClick={handlePayDebt} disabled={isPayingDebt}>
                 {isPayingDebt && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Simpan Pembayaran
+                {ta("pembelian.payDebtSaveBtn")}
               </Button>
             </div>
           </div>
@@ -790,9 +792,14 @@ function PembelianContent() {
   );
 }
 
+function PembelianLoadingFallback() {
+  const { ta } = useAdminI18n();
+  return <div className="p-8 text-sm text-muted-foreground">{ta("pembelian.loadingPage")}</div>;
+}
+
 export default function PembelianPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Memuat halaman stok masuk...</div>}>
+    <Suspense fallback={<PembelianLoadingFallback />}>
       <PembelianContent />
     </Suspense>
   );

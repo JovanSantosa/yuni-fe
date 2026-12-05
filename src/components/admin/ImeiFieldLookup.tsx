@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fetchApi } from "@/lib/api";
 import { ImeiLookupResult } from "@/types/api";
 import { useActionLock } from "@/hooks/useActionLock";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import { ImeiCameraScanner } from "@/components/admin/ImeiCameraScanner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,8 +38,9 @@ export function ImeiFieldLookup({
   imei2Value = "",
   onImei2Change,
   onLookupResolved,
-  placeholder = "Scan atau ketik 15 digit IMEI 1...",
+  placeholder,
 }: ImeiFieldLookupProps) {
+  const { ta } = useAdminI18n();
   const { run, isLocked } = useActionLock();
   const loading = isLocked("lookup");
   const [useExternal, setUseExternal] = useState(false);
@@ -47,7 +49,7 @@ export function ImeiFieldLookup({
   const runLookup = async (imeiToCheck: string, external: boolean) => {
     const cleaned = imeiToCheck.replace(/\D+/g, "");
     if (cleaned.length < 8) {
-      toast.error("Masukkan minimal 8 digit (TAC) atau 15 digit IMEI untuk lookup.");
+      toast.error(ta("sharedComponents.lookupMinDigitsErr"));
       return;
     }
 
@@ -64,17 +66,24 @@ export function ImeiFieldLookup({
           onLookupResolved?.(result);
 
           if (result.duplicate_active) {
-            toast.warning("IMEI sudah ada di gudang!", {
-              description: `Terdaftar pada ${result.active_unit?.product_name} (${result.active_unit?.branch}).`,
+            toast.warning(ta("sharedComponents.lookupDuplicateWarn"), {
+              description: ta("sharedComponents.lookupDuplicateWarnDesc", {
+                product: result.active_unit?.product_name || "-",
+                branch: result.active_unit?.branch || "-",
+              }),
             });
           } else if (result.suggested.model_name) {
-            toast.success(`Terdeteksi: ${result.suggested.brand_name || ""} ${result.suggested.model_name}`);
+            toast.success(
+              ta("sharedComponents.lookupDetectedSuccess", {
+                model: `${result.suggested.brand_name || ""} ${result.suggested.model_name}`.trim(),
+              })
+            );
           } else {
-            toast.info("TAC belum ada di database lokal — silakan isi detail manual.");
+            toast.info(ta("sharedComponents.lookupUnknownTac"));
           }
         } catch (err: unknown) {
-          toast.error("Gagal cek IMEI", {
-            description: err instanceof Error ? err.message : "Terjadi kesalahan",
+          toast.error(ta("sharedComponents.lookupFailedErr"), {
+            description: err instanceof Error ? err.message : ta("errorBoundary.fallbackMsg"),
           });
         }
       },
@@ -86,25 +95,25 @@ export function ImeiFieldLookup({
     <div className="space-y-2.5">
       <div className="grid sm:grid-cols-2 gap-2">
         <div className="space-y-1">
-          <Label className="text-[11px] text-muted-foreground">IMEI 1 (Utama)</Label>
+          <Label className="text-[11px] text-muted-foreground">{ta("sharedComponents.lookupImei1Label")}</Label>
           <Input
             value={value}
             onChange={(e) => {
               onChange(e.target.value);
               setLookupResult(null);
             }}
-            placeholder={placeholder}
+            placeholder={placeholder ?? ta("sharedComponents.lookupImei1Placeholder")}
             className="font-mono h-9 text-xs"
           />
         </div>
 
         {onImei2Change && (
           <div className="space-y-1">
-            <Label className="text-[11px] text-muted-foreground">IMEI 2 (Dual SIM / eSIM, Opsional)</Label>
+            <Label className="text-[11px] text-muted-foreground">{ta("sharedComponents.lookupImei2Label")}</Label>
             <Input
               value={imei2Value}
               onChange={(e) => onImei2Change(e.target.value)}
-              placeholder="Scan atau ketik IMEI 2..."
+              placeholder={ta("sharedComponents.lookupImei2Placeholder")}
               className="font-mono h-9 text-xs"
             />
           </div>
@@ -140,7 +149,7 @@ export function ImeiFieldLookup({
           onClick={() => runLookup(value, useExternal)}
         >
           {loading ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Sparkles className="w-4 h-4 mr-1.5" />}
-          Lookup IMEI 1
+          {ta("sharedComponents.lookupBtn")}
         </Button>
 
         <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none ml-auto">
@@ -150,7 +159,7 @@ export function ImeiFieldLookup({
             onChange={(e) => setUseExternal(e.target.checked)}
             className="rounded border-border"
           />
-          <span>Cek External API</span>
+          <span>{ta("sharedComponents.lookupExternalCheck")}</span>
         </label>
       </div>
 
@@ -158,16 +167,16 @@ export function ImeiFieldLookup({
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {lookupResult.is_valid_luhn ? (
             <Badge variant="outline" className="border-green-500/40 text-green-600 dark:text-green-400">
-              <CheckCircle2 className="w-3 h-3 mr-1" /> Luhn Valid
+              <CheckCircle2 className="w-3 h-3 mr-1" /> {ta("sharedComponents.lookupLuhnValid")}
             </Badge>
           ) : (
             <Badge variant="destructive">
-              <AlertTriangle className="w-3 h-3 mr-1" /> Luhn Invalid
+              <AlertTriangle className="w-3 h-3 mr-1" /> {ta("sharedComponents.lookupLuhnInvalid")}
             </Badge>
           )}
 
           {lookupResult.duplicate_active && (
-            <Badge variant="destructive">Duplikat Aktif!</Badge>
+            <Badge variant="destructive">{ta("sharedComponents.lookupDuplicateActive")}</Badge>
           )}
 
           {lookupResult.suggested.model_name && (

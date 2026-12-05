@@ -31,7 +31,8 @@ import { InvoiceReceiptDialog, ReceiptSaleData } from "@/components/admin/Invoic
 import { TablePagination, extractPaginationMeta } from "@/components/admin/TablePagination";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useActionLock } from "@/hooks/useActionLock";
-import { formatDateTimeID, toLocalDateInput } from "@/lib/date";
+import { toLocalDateInput } from "@/lib/date";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 
 type DatePreset = "all" | "today" | "7d" | "month" | "last_month" | "custom";
 
@@ -53,6 +54,7 @@ type SalesApiResponse = PaginatedResponse<any> & {
 };
 
 export default function PenjualanPage() {
+  const { ta, fmtDateTime, branchLabel, accountName } = useAdminI18n();
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [search, setSearch] = useState("");
@@ -168,7 +170,7 @@ export default function PenjualanPage() {
           setReceiptSale(res.data);
           setReceiptOpen(true);
         } catch (e: any) {
-          toast.error("Gagal memuat detail nota", { description: e.message });
+          toast.error(ta("penjualan.toastReceiptFailed"), { description: e.message });
         }
       },
       { key: `receipt-${saleId}` }
@@ -232,7 +234,7 @@ export default function PenjualanPage() {
 
   const submitReturn = async () => {
     if (!selectedSale || selectedItemIds.length === 0 || !reason) {
-      toast.error("Pilih minimal 1 item dan isi alasan retur.");
+      toast.error(ta("penjualan.toastReturnValidation"));
       return;
     }
     await run(
@@ -251,29 +253,44 @@ export default function PenjualanPage() {
               replacement_unit_id: returnType === "exchange" && replacementUnitId ? Number(replacementUnitId) : null,
             }),
           });
-          toast.success("Retur / klaim garansi diproses!");
+          toast.success(ta("penjualan.toastReturnSuccess"));
           setReturnOpen(false);
           await Promise.all([mutate(), mutateAccounts(), mutateUnits()]);
         } catch (e: any) {
-          toast.error("Gagal memproses retur", { description: e.message });
+          toast.error(ta("penjualan.toastReturnFailed"), { description: e.message });
         }
       },
       { key: "submit-return" }
     );
   };
 
+  const saleStatusLabel = (status: string) => {
+    if (status === "completed") return ta("common.completed");
+    if (status === "partial_refund") return ta("penjualan.partialRefundBadge");
+    if (status === "refunded") return ta("penjualan.refundedBadge");
+    return status;
+  };
+
+  const paymentMethodLabel = (method: string) => {
+    if (method === "cash") return ta("common.cash");
+    if (method === "transfer") return ta("common.transfer");
+    if (method === "linepay") return ta("common.linepay");
+    if (method === "mixed") return ta("common.mixed");
+    return method;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Riwayat Penjualan &amp; Retur</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{ta("penjualan.title")}</h1>
           <p className="text-muted-foreground mt-1">
-            Audit nota kasir, omzet, modal (HPP), keuntungan kotor per rentang waktu, dan klaim garansi / retur.
+            {ta("penjualan.subtitle")}
           </p>
         </div>
       </div>
 
-      {/* KPI Summary Cards (Mengikuti filter & rentang tanggal aktif) */}
+      {/* KPI Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {isLoading && !salesRes ? (
           Array(4)
@@ -291,34 +308,34 @@ export default function PenjualanPage() {
             ))
         ) : (
           <>
-            <Card>
+            <Card data-tour="penjualan-kpi-revenue">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Omzet Penjualan</CardTitle>
+                <CardTitle className="text-xs font-medium text-muted-foreground">{ta("penjualan.kpiRevenueTitle")}</CardTitle>
                 <ShoppingCart className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{formatTWD(summary.total_revenue)}</div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {summary.completed_count} transaksi selesai
-                  {summary.total_discount > 0 ? ` • Diskon ${formatTWD(summary.total_discount)}` : ""}
+                  {ta("penjualan.kpiRevenueCompleted", { count: summary.completed_count })}
+                  {summary.total_discount > 0 ? ta("penjualan.kpiRevenueDiscount", { amount: formatTWD(summary.total_discount) }) : ""}
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card data-tour="penjualan-kpi-cogs">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Total Modal (HPP)</CardTitle>
+                <CardTitle className="text-xs font-medium text-muted-foreground">{ta("penjualan.kpiCogsTitle")}</CardTitle>
                 <Package className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{formatTWD(summary.total_cogs)}</div>
-                <p className="text-xs text-muted-foreground mt-1">Harga pokok barang terjual</p>
+                <p className="text-xs text-muted-foreground mt-1">{ta("penjualan.kpiCogsDesc")}</p>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card data-tour="penjualan-kpi-profit">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Keuntungan (Laba Kotor)</CardTitle>
+                <CardTitle className="text-xs font-medium text-muted-foreground">{ta("penjualan.kpiProfitTitle")}</CardTitle>
                 <TrendingUp className="h-4 w-4 text-emerald-500" />
               </CardHeader>
               <CardContent>
@@ -331,24 +348,24 @@ export default function PenjualanPage() {
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                   <BarChart3 className="h-3 w-3" />
-                  <span>Margin laba: {summary.profit_margin}%</span>
+                  <span>{ta("penjualan.kpiProfitMargin", { margin: summary.profit_margin })}</span>
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card data-tour="penjualan-kpi-cashflow">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Dana Masuk &amp; Retur</CardTitle>
+                <CardTitle className="text-xs font-medium text-muted-foreground">{ta("penjualan.kpiCashflowTitle")}</CardTitle>
                 <Wallet className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{formatTWD(summary.total_paid)}</div>
                 <p className="text-xs text-muted-foreground mt-1">
                   {summary.refunded_count > 0
-                    ? `${summary.refunded_count} retur (${formatTWD(summary.refunded_amount)})`
-                    : "0 transaksi retur pada periode ini"}
+                    ? ta("penjualan.kpiRefundCount", { count: summary.refunded_count, amount: formatTWD(summary.refunded_amount) })
+                    : ta("penjualan.kpiNoRefund")}
                   {(summary.total_trade_in_payout ?? 0) > 0
-                    ? ` • Keluar downgrade ${formatTWD(summary.total_trade_in_payout ?? 0)}`
+                    ? ta("penjualan.kpiDowngradeOut", { amount: formatTWD(summary.total_trade_in_payout ?? 0) })
                     : ""}
                 </p>
               </CardContent>
@@ -359,17 +376,17 @@ export default function PenjualanPage() {
 
       {/* Filter Rentang Waktu & Pencarian */}
       <div className="rounded-xl border bg-card p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="penjualan-filter-period">
           <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mr-1">
             <Calendar className="h-3.5 w-3.5" />
-            Periode:
+            {ta("penjualan.periodLabel")}
           </span>
           {[
-            { id: "all", label: "Semua Waktu" },
-            { id: "today", label: "Hari Ini" },
-            { id: "7d", label: "7 Hari Terakhir" },
-            { id: "month", label: "Bulan Ini" },
-            { id: "last_month", label: "Bulan Lalu" },
+            { id: "all", label: ta("penjualan.presetAll") },
+            { id: "today", label: ta("penjualan.presetToday") },
+            { id: "7d", label: ta("penjualan.preset7d") },
+            { id: "month", label: ta("penjualan.presetMonth") },
+            { id: "last_month", label: ta("penjualan.presetLastMonth") },
           ].map((item) => (
             <Button
               key={item.id}
@@ -385,7 +402,7 @@ export default function PenjualanPage() {
 
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">Dari</span>
+              <span className="text-xs text-muted-foreground">{ta("penjualan.fromDate")}</span>
               <Input
                 type="date"
                 value={startDate}
@@ -398,7 +415,7 @@ export default function PenjualanPage() {
               />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">s/d</span>
+              <span className="text-xs text-muted-foreground">{ta("penjualan.toDate")}</span>
               <Input
                 type="date"
                 value={endDate}
@@ -413,9 +430,9 @@ export default function PenjualanPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="penjualan-filter-controls">
           <Input
-            placeholder="Cari No. Invoice / Pelanggan..."
+            placeholder={ta("penjualan.searchPlaceholder")}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -432,9 +449,9 @@ export default function PenjualanPage() {
                 setPage(1);
               }}
               options={[
-                { value: "all", label: "Semua Cabang" },
-                { value: "room330", label: "Room 330" },
-                { value: "room281", label: "Room 281" },
+                { value: "all", label: ta("common.allBranches") },
+                { value: "room330", label: ta("common.room330") },
+                { value: "room281", label: ta("common.room281") },
               ]}
             />
           </div>
@@ -447,9 +464,9 @@ export default function PenjualanPage() {
                 setPage(1);
               }}
               options={[
-                { value: "all", label: "Semua Tipe Bayar" },
-                { value: "full", label: "Bayar Penuh" },
-                { value: "installment", label: "Cicilan Toko" },
+                { value: "all", label: ta("penjualan.allPaymentTypes") },
+                { value: "full", label: ta("common.full") },
+                { value: "installment", label: ta("common.installment") },
               ]}
             />
           </div>
@@ -462,33 +479,33 @@ export default function PenjualanPage() {
                 setPage(1);
               }}
               options={[
-                { value: "all", label: "Semua Status" },
-                { value: "completed", label: "Selesai (Completed)" },
-                { value: "partial_refund", label: "Sebagian Retur" },
-                { value: "refunded", label: "Retur Penuh (Refunded)" },
+                { value: "all", label: ta("penjualan.allStatuses") },
+                { value: "completed", label: ta("penjualan.statusCompletedOpt") },
+                { value: "partial_refund", label: ta("penjualan.statusPartialRefundOpt") },
+                { value: "refunded", label: ta("penjualan.statusRefundedOpt") },
               ]}
             />
           </div>
           {hasActiveFilter && (
             <Button type="button" variant="ghost" size="sm" onClick={resetAllFilters} className="text-xs">
-              <X className="h-3.5 w-3.5 mr-1" /> Reset
+              <X className="h-3.5 w-3.5 mr-1" /> {ta("common.reset")}
             </Button>
           )}
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card overflow-hidden">
+      <div className="rounded-xl border bg-card overflow-hidden" data-tour="penjualan-table">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Invoice</TableHead>
-              <TableHead>Tanggal & Cabang</TableHead>
-              <TableHead>Pelanggan</TableHead>
-              <TableHead>Total Jual</TableHead>
-              <TableHead>HPP / Laba Kotor</TableHead>
-              <TableHead>Pembayaran</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
+              <TableHead>{ta("penjualan.colInvoice")}</TableHead>
+              <TableHead>{ta("penjualan.colDateBranch")}</TableHead>
+              <TableHead>{ta("penjualan.colCustomer")}</TableHead>
+              <TableHead>{ta("penjualan.colTotalSale")}</TableHead>
+              <TableHead>{ta("penjualan.colCogsProfit")}</TableHead>
+              <TableHead>{ta("penjualan.colPayment")}</TableHead>
+              <TableHead>{ta("penjualan.colStatus")}</TableHead>
+              <TableHead className="text-right" data-tour={sales.length === 0 ? "penjualan-row-actions" : undefined}>{ta("penjualan.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -501,23 +518,23 @@ export default function PenjualanPage() {
             ) : sales.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                  Tidak ada transaksi penjualan pada periode / filter yang dipilih.
+                  {ta("penjualan.emptyTable")}
                 </TableCell>
               </TableRow>
             ) : (
-              sales.map((sale) => (
+              sales.map((sale, idx) => (
               <TableRow key={sale.id}>
                 <TableCell className="font-mono text-xs font-medium">{sale.invoice_number}</TableCell>
                 <TableCell className="text-xs">
-                  <p>{formatDateTimeID(sale.sale_date)}</p>
-                  <span className="uppercase text-muted-foreground">{sale.branch}</span>
+                  <p>{fmtDateTime(sale.sale_date)}</p>
+                  <span className="uppercase text-muted-foreground">{branchLabel(sale.branch)}</span>
                 </TableCell>
-                <TableCell className="text-xs">{sale.customer?.name || "Walk-in"}</TableCell>
+                <TableCell className="text-xs">{sale.customer?.name || ta("penjualan.walkIn")}</TableCell>
                 <TableCell className="font-semibold">
                   <p>{formatTWD(sale.total_amount)}</p>
                   {getSaleRefundedTotal(sale) > 0 && (
                     <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                      Retur: -{formatTWD(getSaleRefundedTotal(sale))}
+                      {ta("penjualan.returnLabel", { amount: formatTWD(getSaleRefundedTotal(sale)) })}
                     </p>
                   )}
                 </TableCell>
@@ -527,7 +544,7 @@ export default function PenjualanPage() {
                     const netProfit = Number(sale.net_gross_profit ?? sale.gross_profit);
                     return (
                       <>
-                        <p className="text-muted-foreground">HPP: {formatTWD(netCogs)}</p>
+                        <p className="text-muted-foreground">{ta("penjualan.cogsLabel", { amount: formatTWD(netCogs) })}</p>
                         <p
                           className={`font-semibold ${
                             netProfit > 0
@@ -537,17 +554,21 @@ export default function PenjualanPage() {
                                 : "text-muted-foreground"
                           }`}
                         >
-                          Laba: {formatTWD(netProfit)}
+                          {ta("penjualan.profitLabel", { amount: formatTWD(netProfit) })}
                         </p>
                       </>
                     );
                   })()}
                 </TableCell>
                 <TableCell className="text-xs">
-                  <Badge variant="outline">{sale.payment_type === "installment" ? "Cicilan" : sale.payment_method}</Badge>
+                  <Badge variant="outline">
+                    {sale.payment_type === "installment"
+                      ? ta("penjualan.installmentBadge")
+                      : paymentMethodLabel(sale.payment_method)}
+                  </Badge>
                   {Number(sale.trade_in_payout || 0) > 0 && (
                     <p className="text-[11px] text-amber-500 font-medium mt-1">
-                      Downgrade: -{formatTWD(sale.trade_in_payout)}
+                      {ta("penjualan.downgradeBadge", { amount: formatTWD(sale.trade_in_payout) })}
                     </p>
                   )}
                 </TableCell>
@@ -566,16 +587,16 @@ export default function PenjualanPage() {
                         : undefined
                     }
                   >
-                    {sale.status === "partial_refund" ? "Sebagian Retur" : sale.status}
+                    {saleStatusLabel(sale.status)}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right space-x-1">
+                <TableCell className="text-right space-x-1" data-tour={idx === 0 ? "penjualan-row-actions" : undefined}>
                   <Button variant="ghost" size="sm" disabled={isLocked(`receipt-${sale.id}`)} onClick={() => openReceipt(sale.id)}>
-                    {isLocked(`receipt-${sale.id}`) ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <ReceiptText className="w-4 h-4 mr-1" />} Struk
+                    {isLocked(`receipt-${sale.id}`) ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <ReceiptText className="w-4 h-4 mr-1" />} {ta("penjualan.receiptBtn")}
                   </Button>
                   {(sale.status === "completed" || sale.status === "partial_refund") && getReturnableItems(sale).length > 0 && (
                     <Button variant="ghost" size="sm" className="text-orange-500" onClick={() => openReturnModal(sale)}>
-                      <RotateCcw className="w-4 h-4 mr-1" /> Retur
+                      <RotateCcw className="w-4 h-4 mr-1" /> {ta("penjualan.returnBtn")}
                     </Button>
                   )}
                 </TableCell>
@@ -586,25 +607,27 @@ export default function PenjualanPage() {
         </Table>
       </div>
 
-      <TablePagination
-        meta={meta}
-        perPage={perPage}
-        itemLabel="transaksi"
-        isLoading={isLoading}
-        onPageChange={setPage}
-        onPerPageChange={(next) => {
-          setPerPage(next);
-          setPage(1);
-        }}
-      />
+      <div data-tour="penjualan-pagination">
+        <TablePagination
+          meta={meta}
+          perPage={perPage}
+          itemLabel={ta("penjualan.paginationLabel")}
+          isLoading={isLoading}
+          onPageChange={setPage}
+          onPerPageChange={(next) => {
+            setPerPage(next);
+            setPage(1);
+          }}
+        />
+      </div>
 
       <Dialog open={returnOpen} onOpenChange={setReturnOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Proses Retur / Garansi ({selectedSale?.invoice_number})</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{ta("penjualan.returnModalTitle", { invoice: selectedSale?.invoice_number || "-" })}</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2 text-sm">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <Label>Item yang Diretur ({selectedItemIds.length} dipilih)</Label>
+                <Label>{ta("penjualan.returnItemsLabel", { count: selectedItemIds.length })}</Label>
                 {getReturnableItems(selectedSale).length > 1 && (
                   <button
                     type="button"
@@ -620,8 +643,8 @@ export default function PenjualanPage() {
                     }}
                   >
                     {selectedItemIds.length === getReturnableItems(selectedSale).length
-                      ? "Pilih 1 Item Saja"
-                      : `Pilih Semua (${getReturnableItems(selectedSale).length} item)`}
+                      ? ta("penjualan.selectOneOnly")
+                      : ta("penjualan.selectAllItems", { count: getReturnableItems(selectedSale).length })}
                   </button>
                 )}
               </div>
@@ -648,7 +671,7 @@ export default function PenjualanPage() {
                           <p className="text-[11px] text-muted-foreground">
                             {it.product_unit?.imei_1
                               ? `IMEI: ${it.product_unit.imei_1}`
-                              : `Qty: ${it.qty ?? 1} (Non-IMEI)`}
+                              : ta("penjualan.nonImeiQty", { qty: it.qty ?? 1 })}
                           </p>
                         </div>
                       </div>
@@ -659,7 +682,7 @@ export default function PenjualanPage() {
               </div>
             </div>
             <div className="space-y-1">
-              <Label>Jenis Retur</Label>
+              <Label>{ta("penjualan.returnTypeLabel")}</Label>
               <SearchableSelect
                 value={returnType}
                 searchable={false}
@@ -668,30 +691,30 @@ export default function PenjualanPage() {
                   selectedItemIds.length === 1 &&
                   (selectedSale?.items || []).find((it: any) => Number(it.id) === selectedItemIds[0])?.product_unit_id
                     ? [
-                        { value: "refund", label: "Refund Uang" },
-                        { value: "exchange", label: "Tukar Unit Pengganti (Garansi)" },
+                        { value: "refund", label: ta("penjualan.returnTypeRefund") },
+                        { value: "exchange", label: ta("penjualan.returnTypeExchange") },
                       ]
-                    : [{ value: "refund", label: "Refund Uang" }]
+                    : [{ value: "refund", label: ta("penjualan.returnTypeRefund") }]
                 }
               />
               {selectedItemIds.length > 1 && (
                 <p className="text-[11px] text-muted-foreground">
-                  Tukar unit pengganti hanya berlaku jika memilih 1 unit IMEI.
+                  {ta("penjualan.exchangeHint")}
                 </p>
               )}
             </div>
             {returnType === "refund" ? (
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1"><Label>Nominal Refund (NT$)</Label><Input type="number" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} /></div>
+                <div className="space-y-1"><Label>{ta("penjualan.refundAmountLabel")}</Label><Input type="number" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} /></div>
                 <div className="space-y-1">
-                  <Label>Akun Sumber Refund</Label>
+                  <Label>{ta("penjualan.refundAccountLabel")}</Label>
                   <SearchableSelect
                     value={accountId}
-                    searchPlaceholder="Cari akun..."
+                    searchPlaceholder={ta("kasir.accountSearch")}
                     onValueChange={setAccountId}
                     options={paymentAccounts.map((a) => ({
                       value: String(a.id),
-                      label: a.name,
+                      label: accountName(a),
                       badge: formatTWD(a.balance),
                     }))}
                   />
@@ -699,18 +722,18 @@ export default function PenjualanPage() {
               </div>
             ) : (
               <div className="space-y-1">
-                <Label>Unit Pengganti (Status Available - Cabang {selectedSale?.branch?.toUpperCase()})</Label>
+                <Label>{ta("penjualan.replacementUnitLabel", { branch: branchLabel(selectedSale?.branch) })}</Label>
                 <SearchableSelect
                   value={replacementUnitId}
-                  placeholder="Pilih unit pengganti..."
-                  searchPlaceholder="Cari produk atau IMEI pengganti..."
+                  placeholder={ta("penjualan.replacementPlaceholder")}
+                  searchPlaceholder={ta("penjualan.replacementSearch")}
                   onValueChange={setReplacementUnitId}
                   options={replacementUnits
                     .filter((u) => !selectedSale?.branch || u.branch === selectedSale.branch)
                     .map((u) => ({
                       value: String(u.id),
                       label: u.product?.name || "Unit",
-                      badge: u.branch.toUpperCase(),
+                      badge: branchLabel(u.branch),
                       description: `IMEI: ${u.imei_1 || u.serial_number || "-"}`,
                       keywords: `${u.product?.name || ""} ${u.imei_1 || ""} ${u.serial_number || ""}`,
                     }))}
@@ -719,13 +742,13 @@ export default function PenjualanPage() {
             )}
             <label className="flex items-center gap-2 text-xs">
               <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} />
-              <span>Kembalikan unit lama ke stok siap jual (centang jika barang masih layak jual)</span>
+              <span>{ta("penjualan.restockCheckbox")}</span>
             </label>
-            <div className="space-y-1"><Label>Alasan Retur / Keluhan</Label><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="cth: Speaker bermasalah dalam masa garansi" /></div>
+            <div className="space-y-1"><Label>{ta("penjualan.reasonLabel")}</Label><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={ta("penjualan.reasonPlaceholder")} /></div>
             <div className="flex justify-end">
               <Button onClick={submitReturn} disabled={isReturning}>
                 {isReturning && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-                Konfirmasi Retur
+                {ta("penjualan.confirmReturnBtn")}
               </Button>
             </div>
           </div>

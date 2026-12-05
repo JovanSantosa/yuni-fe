@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import type { PaginatedResponse, PaginationMeta } from "@/types/api";
 
 /**
@@ -67,6 +68,7 @@ export function TablePagination({
   onPageChange,
   onPerPageChange,
 }: TablePaginationProps) {
+  const { ta } = useAdminI18n();
   const pageNumbers = buildPageNumbers(meta.current_page, meta.last_page);
 
   return (
@@ -75,21 +77,22 @@ export function TablePagination({
         <span className="tabular-nums">
           {meta.total > 0 && meta.from != null && meta.to != null ? (
             <>
-              Menampilkan{" "}
+              {ta("pagination.showingPrefix", "Menampilkan")}{" "}
               <strong className="font-semibold text-foreground">
                 {meta.from}–{meta.to}
               </strong>{" "}
-              dari <strong className="font-semibold text-foreground">{meta.total}</strong> {itemLabel}
+              {ta("pagination.of", "dari")}{" "}
+              <strong className="font-semibold text-foreground">{meta.total}</strong> {itemLabel}
             </>
           ) : (
-            <>Menampilkan 0 {itemLabel}</>
+            <>{ta("pagination.showingZero", { label: itemLabel })}</>
           )}
         </span>
 
         <span className="hidden sm:block h-4 w-px bg-border" aria-hidden="true" />
 
         <div className="flex items-center gap-2">
-          <span>Per halaman</span>
+          <span>{ta("pagination.rowsLabel", "Per halaman")}</span>
           <Select
             value={String(perPage)}
             onValueChange={(val) => {
@@ -128,7 +131,7 @@ export function TablePagination({
           className="gap-1 h-8 px-2.5"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Sebelumnya</span>
+          <span className="hidden sm:inline">{ta("pagination.prev", "Sebelumnya")}</span>
         </Button>
 
         <div className="hidden md:flex items-center gap-1">
@@ -155,7 +158,7 @@ export function TablePagination({
         </div>
 
         <span className="md:hidden px-2 text-xs font-medium text-foreground whitespace-nowrap tabular-nums">
-          Hal. {meta.current_page} / {meta.last_page}
+          {ta("pagination.page", "Hal.")} {meta.current_page} {ta("pagination.pageOf", { total: meta.last_page })}
         </span>
 
         <Button
@@ -165,7 +168,7 @@ export function TablePagination({
           onClick={() => onPageChange(meta.current_page + 1)}
           className="gap-1 h-8 px-2.5"
         >
-          <span className="hidden sm:inline">Berikutnya</span>
+          <span className="hidden sm:inline">{ta("pagination.next", "Berikutnya")}</span>
           <ChevronRight className="h-3.5 w-3.5" />
         </Button>
       </div>

@@ -3,6 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import {
   COLOR_PRESETS,
   COMPLETENESS_PRESETS,
@@ -83,8 +84,8 @@ export function UnitQuickChips({
   unit,
   onChange,
   showCostAndPrice = true,
-  sellingPriceLabel = "Harga Jual Khusus Unit (NT$, Opsional)",
-  sellingPricePlaceholder = "Ikuti harga katalog produk",
+  sellingPriceLabel,
+  sellingPricePlaceholder,
 }: {
   unit: UnitFormState;
   onChange: (next: UnitFormState) => void;
@@ -92,6 +93,7 @@ export function UnitQuickChips({
   sellingPriceLabel?: string;
   sellingPricePlaceholder?: string;
 }) {
+  const { ta } = useAdminI18n();
   const set = <K extends keyof UnitFormState>(key: K, val: UnitFormState[K]) =>
     onChange({ ...unit, [key]: val });
 
@@ -99,77 +101,77 @@ export function UnitQuickChips({
     <div className="space-y-3">
       <div className="grid sm:grid-cols-2 gap-3">
         <QuickPickField
-          label="Storage / Kapasitas"
+          label={ta("sharedComponents.chipStorage")}
           value={unit.storage}
           onChange={(v) => set("storage", v)}
           presets={STORAGE_PRESETS}
-          placeholder="cth: 256GB"
+          placeholder={ta("sharedComponents.chipStoragePh")}
         />
         <QuickPickField
-          label="Warna"
+          label={ta("sharedComponents.chipColor")}
           value={unit.color}
           onChange={(v) => set("color", v)}
           presets={COLOR_PRESETS}
-          placeholder="cth: Natural Titanium"
+          placeholder={ta("sharedComponents.chipColorPh")}
         />
         <QuickPickField
-          label="Grade Kondisi Fisik"
+          label={ta("sharedComponents.chipGrade")}
           value={unit.cosmetic_grade}
           onChange={(v) => set("cosmetic_grade", v)}
           presets={GRADE_PRESETS}
-          placeholder="Pilih atau ketik kondisi bebas (maks 40 karakter)"
+          placeholder={ta("sharedComponents.chipGradePh")}
           maxLength={40}
         />
         <QuickPickField
-          label="Kelengkapan"
+          label={ta("sharedComponents.chipCompleteness")}
           value={unit.completeness}
           onChange={(v) => set("completeness", v)}
           presets={COMPLETENESS_PRESETS}
-          placeholder="cth: Fullset Box"
+          placeholder={ta("sharedComponents.chipCompletenessPh")}
         />
         <QuickPickField
-          label="Region Code"
+          label={ta("sharedComponents.chipRegion")}
           value={unit.region_code}
           onChange={(v) => set("region_code", v)}
           presets={REGION_PRESETS}
-          placeholder="cth: TW/A"
+          placeholder={ta("sharedComponents.chipRegionPh")}
         />
         <QuickPickField
-          label="Status iCloud / Lock"
+          label={ta("sharedComponents.chipIcloud")}
           value={unit.icloud_status}
           onChange={(v) => set("icloud_status", v)}
           presets={ICLOUD_PRESETS}
-          placeholder="cth: Clean"
+          placeholder={ta("sharedComponents.chipIcloudPh")}
         />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="space-y-1">
-          <Label className="text-xs">Kondisi</Label>
+          <Label className="text-xs">{ta("sharedComponents.chipCondition")}</Label>
           <SearchableSelect
             value={unit.condition}
             searchable={false}
             onValueChange={(val) => set("condition", val as "new" | "used")}
             options={[
-              { value: "new", label: "Baru" },
-              { value: "used", label: "Bekas" },
+              { value: "new", label: ta("common.newCond") },
+              { value: "used", label: ta("common.usedCond") },
             ]}
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Battery Health (%)</Label>
+          <Label className="text-xs">{ta("sharedComponents.chipBattery")}</Label>
           <Input
             type="number"
             min={0}
             max={100}
             value={unit.battery_health}
             onChange={(e) => set("battery_health", e.target.value)}
-            placeholder="cth: 92"
+            placeholder={ta("sharedComponents.chipBatteryPh")}
             className="h-9 text-xs"
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Garansi Toko (Hari)</Label>
+          <Label className="text-xs">{ta("sharedComponents.chipWarranty")}</Label>
           <Input
             type="number"
             min={0}
@@ -180,7 +182,7 @@ export function UnitQuickChips({
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Serial Number (Opsional)</Label>
+          <Label className="text-xs">{ta("sharedComponents.chipSerial")}</Label>
           <Input
             value={unit.serial_number || ""}
             onChange={(e) => set("serial_number", e.target.value)}
@@ -193,7 +195,7 @@ export function UnitQuickChips({
       {showCostAndPrice && (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label className="text-xs">Harga Modal / Beli (NT$)</Label>
+            <Label className="text-xs">{ta("sharedComponents.chipCostPrice")}</Label>
             <Input
               type="number"
               min={0}
@@ -204,13 +206,15 @@ export function UnitQuickChips({
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">{sellingPriceLabel}</Label>
+            <Label className="text-xs">
+              {sellingPriceLabel ?? ta("sharedComponents.chipSellingPriceDefault")}
+            </Label>
             <Input
               type="number"
               min={0}
               value={unit.selling_price}
               onChange={(e) => set("selling_price", e.target.value)}
-              placeholder={sellingPricePlaceholder}
+              placeholder={sellingPricePlaceholder ?? ta("sharedComponents.chipSellingPricePhDefault")}
               className="h-9 text-xs"
             />
           </div>
@@ -218,11 +222,11 @@ export function UnitQuickChips({
       )}
 
       <div className="space-y-1">
-        <Label className="text-xs">Catatan Kondisi Jujur (tampil di katalog)</Label>
+        <Label className="text-xs">{ta("sharedComponents.chipNotes")}</Label>
         <Input
           value={unit.condition_notes}
           onChange={(e) => set("condition_notes", e.target.value)}
-          placeholder="cth: Mulus 98%, True Tone ON, tidak pernah bongkar"
+          placeholder={ta("sharedComponents.chipNotesPh")}
           className="h-9 text-xs"
         />
       </div>

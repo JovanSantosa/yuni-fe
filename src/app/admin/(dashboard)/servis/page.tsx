@@ -43,8 +43,9 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ImeiCameraScanner } from "@/components/admin/ImeiCameraScanner";
 import { TablePagination, extractPaginationMeta } from "@/components/admin/TablePagination";
 import { formatTWD } from "@/components/shared/ProductCard";
-import { formatDateID, formatDateTimeEN, formatDateTimeID, toLocalDateInput } from "@/lib/date";
+import { formatDateTimeEN, toLocalDateInput } from "@/lib/date";
 import { useActionLock } from "@/hooks/useActionLock";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import {
   Check,
   ChevronDown,
@@ -66,28 +67,6 @@ type ServicesApiResponse = PaginatedResponse<ServiceOrder> & {
   summary?: ServiceOrderSummary;
 };
 
-const STATUS_LABELS: Record<ServiceOrderStatus, string> = {
-  queued: "Antrian",
-  in_progress: "Dikerjakan",
-  completed: "Selesai",
-  picked_up: "Diambil",
-  cancelled: "Batal",
-};
-
-const SERVICE_STATUS_OPTIONS: Array<{ value: ServiceOrderStatus; label: string }> = [
-  { value: "queued", label: "Antrian" },
-  { value: "in_progress", label: "Sedang Dikerjakan" },
-  { value: "completed", label: "Selesai" },
-  { value: "picked_up", label: "Sudah Diambil" },
-  { value: "cancelled", label: "Batal" },
-];
-
-const PAYMENT_STATUS_LABELS: Record<ServicePaymentStatus, string> = {
-  unpaid: "Belum Bayar",
-  partial: "DP / Sebagian",
-  paid: "Lunas",
-};
-
 const RECEIPT_STATUS_LABELS: Record<ServiceOrderStatus, string> = {
   queued: "Queued",
   in_progress: "In Progress",
@@ -100,13 +79,6 @@ const RECEIPT_PAYMENT_STATUS_LABELS: Record<ServicePaymentStatus, string> = {
   unpaid: "Unpaid",
   partial: "Partial / DP",
   paid: "Paid",
-};
-
-const PAYMENT_METHOD_LABELS: Record<ServicePaymentMethod, string> = {
-  cash: "Tunai (Cash)",
-  transfer: "Transfer Bank",
-  linepay: "Line Pay",
-  mixed: "Campuran",
 };
 
 function statusBadgeVariant(status: ServiceOrderStatus): "default" | "secondary" | "outline" | "destructive" {
@@ -143,6 +115,32 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 export default function ServisPage() {
+  const { ta, fmtDate, fmtDateTime, accountName, branchLabel } = useAdminI18n();
+  const statusLabels: Record<ServiceOrderStatus, string> = {
+    queued: ta("servis.statusQueued"),
+    in_progress: ta("servis.statusInProgress"),
+    completed: ta("servis.statusCompleted"),
+    picked_up: ta("servis.statusPickedUp"),
+    cancelled: ta("servis.statusCancelled"),
+  };
+  const serviceStatusOptions: Array<{ value: ServiceOrderStatus; label: string }> = [
+    { value: "queued", label: ta("servis.statusQueued") },
+    { value: "in_progress", label: ta("servis.statusInProgressLong") },
+    { value: "completed", label: ta("servis.statusCompleted") },
+    { value: "picked_up", label: ta("servis.statusPickedUpLong") },
+    { value: "cancelled", label: ta("servis.statusCancelled") },
+  ];
+  const paymentStatusLabels: Record<ServicePaymentStatus, string> = {
+    unpaid: ta("servis.payUnpaid"),
+    partial: ta("servis.payPartial"),
+    paid: ta("servis.payPaid"),
+  };
+  const paymentMethodLabels: Record<ServicePaymentMethod, string> = {
+    cash: ta("common.cash"),
+    transfer: ta("common.transfer"),
+    linepay: ta("common.linepay"),
+    mixed: ta("common.mixed"),
+  };
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [search, setSearch] = useState("");
@@ -299,7 +297,7 @@ export default function ServisPage() {
         const label = [suggested.brand_name, suggested.model_name].filter(Boolean).join(" ").trim();
         if (label) {
           setDeviceType(label);
-          toast.success(`Tipe HP terdeteksi: ${label}`);
+          toast.success(ta("servis.toastDeviceDetected", { device: label }));
         }
       }
     } catch {
@@ -309,15 +307,15 @@ export default function ServisPage() {
 
   const handleSaveOrder = async () => {
     if (!customerId) {
-      toast.error("Pilih data pelanggan terlebih dahulu");
+      toast.error(ta("servis.toastCustomerRequired"));
       return;
     }
     if (!deviceType.trim()) {
-      toast.error("Tipe HP / perangkat wajib diisi");
+      toast.error(ta("servis.toastDeviceRequired"));
       return;
     }
     if (!serviceDescription.trim()) {
-      toast.error("Keterangan servis wajib diisi");
+      toast.error(ta("servis.toastIssueRequired"));
       return;
     }
 
@@ -326,7 +324,7 @@ export default function ServisPage() {
     const numPaid = Math.max(0, Number(paidAmount || 0));
 
     if (!editingOrder && numFee > 0 && numPaid > numFee) {
-      toast.error("Nominal dibayar pelanggan tidak boleh melebihi harga jasa servis");
+      toast.error(ta("servis.toastPaidExceedsFee"));
       return;
     }
 
@@ -351,7 +349,7 @@ export default function ServisPage() {
                 notes: notes.trim() || null,
               }),
             });
-            toast.success("Data servis berhasil diperbarui");
+            toast.success(ta("servis.toastOrderUpdated"));
           } else {
             await fetchApi("/admin/services", {
               method: "POST",
@@ -373,13 +371,13 @@ export default function ServisPage() {
                 notes: notes.trim() || null,
               }),
             });
-            toast.success("Order servis baru berhasil dicatat!");
+            toast.success(ta("servis.toastOrderCreated"));
           }
           setFormOpen(false);
           await Promise.all([mutate(), mutateAccounts()]);
         } catch (err: unknown) {
-          toast.error("Gagal menyimpan order servis", {
-            description: getErrorMessage(err, "Terjadi kesalahan"),
+          toast.error(ta("servis.toastOrderSaveFailed"), {
+            description: getErrorMessage(err, ta("errorBoundary.fallbackMsg")),
           });
         }
       },
@@ -389,7 +387,7 @@ export default function ServisPage() {
 
   const handleQuickAddCustomer = async () => {
     if (!custName.trim()) {
-      toast.error("Nama pelanggan wajib diisi");
+      toast.error(ta("servis.toastCustNameRequired"));
       return;
     }
     await run(
@@ -411,10 +409,10 @@ export default function ServisPage() {
           setCustPhone("");
           setCustIdNo("");
           setNewCustomerOpen(false);
-          toast.success("Pelanggan baru ditambahkan");
+          toast.success(ta("servis.toastCustAdded"));
         } catch (err: unknown) {
-          toast.error("Gagal menambah pelanggan", {
-            description: getErrorMessage(err, "Terjadi kesalahan"),
+          toast.error(ta("servis.toastCustFailed"), {
+            description: getErrorMessage(err, ta("errorBoundary.fallbackMsg")),
           });
         }
       },
@@ -426,11 +424,11 @@ export default function ServisPage() {
     if (!payOrder) return;
     const amt = Number(payAmount);
     if (!amt || amt <= 0) {
-      toast.error("Nominal pembayaran harus lebih dari 0");
+      toast.error(ta("servis.toastPayPositive"));
       return;
     }
     if (!payAccountId) {
-      toast.error("Pilih akun kas/bank penerima pembayaran");
+      toast.error(ta("servis.toastPayAccountRequired"));
       return;
     }
 
@@ -448,12 +446,12 @@ export default function ServisPage() {
               notes: payNotes.trim() || null,
             }),
           });
-          toast.success("Pembayaran servis berhasil dicatat!");
+          toast.success(ta("servis.toastPaySuccess"));
           setPayOpen(false);
           await Promise.all([mutate(), mutateAccounts()]);
         } catch (err: unknown) {
-          toast.error("Gagal mencatat pembayaran", {
-            description: getErrorMessage(err, "Terjadi kesalahan"),
+          toast.error(ta("servis.toastPayFailed"), {
+            description: getErrorMessage(err, ta("errorBoundary.fallbackMsg")),
           });
         }
       },
@@ -471,11 +469,11 @@ export default function ServisPage() {
             requireAuth: true,
             body: JSON.stringify({ status: nextStatus }),
           });
-          toast.success(`Status ${order.service_number} diubah ke "${STATUS_LABELS[nextStatus]}"`);
+          toast.success(ta("servis.toastStatusUpdated", { number: order.service_number, status: statusLabels[nextStatus] }));
           await mutate();
         } catch (err: unknown) {
-          toast.error("Gagal mengubah status servis", {
-            description: getErrorMessage(err, "Terjadi kesalahan"),
+          toast.error(ta("servis.toastStatusFailed"), {
+            description: getErrorMessage(err, ta("errorBoundary.fallbackMsg")),
           });
         }
       },
@@ -491,14 +489,14 @@ export default function ServisPage() {
             method: "DELETE",
             requireAuth: true,
           });
-          toast.success("Order servis berhasil dihapus");
+          toast.success(ta("servis.toastDeleteSuccess"));
           if (orders.length === 1 && page > 1) {
             setPage((p) => Math.max(1, p - 1));
           }
           await mutate();
         } catch (err: unknown) {
-          toast.error("Gagal menghapus order servis", {
-            description: getErrorMessage(err, "Terjadi kesalahan"),
+          toast.error(ta("servis.toastDeleteFailed"), {
+            description: getErrorMessage(err, ta("errorBoundary.fallbackMsg")),
           });
         }
       },
@@ -526,14 +524,14 @@ export default function ServisPage() {
       .join("\n");
 
     navigator.clipboard.writeText(lines);
-    toast.success("Ringkasan tanda terima servis disalin");
+    toast.success(ta("servis.toastReceiptCopied"));
   };
 
   const printServiceReceipt = (order: ServiceOrder) => {
     const remaining = Math.max(0, Number(order.service_fee || 0) - Number(order.paid_amount || 0));
     const win = window.open("", "_blank", "width=420,height=640");
     if (!win) {
-      toast.error("Popup diblokir browser. Izinkan popup untuk mencetak nota.");
+      toast.error(ta("servis.toastPopupBlocked"));
       return;
     }
 
@@ -590,14 +588,14 @@ export default function ServisPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Servis Unit HP</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{ta("servis.title")}</h1>
           <p className="text-muted-foreground mt-1">
-            Catat servis HP pelanggan, note akun/password unit, modal servis, pembayaran DP/lunas, dan laba servis otomatis.
+            {ta("servis.subtitle")}
           </p>
         </div>
         <Button onClick={openCreateModal} className="bg-[var(--red)] hover:bg-[var(--red-hover)] text-white shrink-0">
           <Plus className="h-4 w-4 mr-1.5" />
-          Input Servis Baru
+          {ta("servis.createBtn")}
         </Button>
       </div>
 
@@ -605,43 +603,43 @@ export default function ServisPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Servis Aktif</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">{ta("servis.kpiActiveTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{summary.active_count} unit</div>
-            <p className="text-xs text-muted-foreground mt-1">Antrian, dikerjakan, &amp; siap diambil</p>
+            <div className="text-2xl font-bold">{ta("servis.kpiActiveValue", { count: summary.active_count })}</div>
+            <p className="text-xs text-muted-foreground mt-1">{ta("servis.kpiActiveDesc")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Belum Lunas</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">{ta("servis.kpiUnpaidTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-amber-500">{summary.unpaid_count} order</div>
+            <div className="text-2xl font-bold text-amber-500">{ta("servis.kpiUnpaidValue", { count: summary.unpaid_count })}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              Total tagihan: {formatTWD(summary.total_fee)}
+              {ta("servis.kpiUnpaidDesc", { amount: formatTWD(summary.total_fee) })}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Dibayar Pelanggan</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">{ta("servis.kpiPaidTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-emerald-500">{formatTWD(summary.total_paid)}</div>
-            <p className="text-xs text-muted-foreground mt-1">Masuk ke akun 4004 Pendapatan Jasa</p>
+            <p className="text-xs text-muted-foreground mt-1">{ta("servis.kpiPaidDesc")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Profit Bersih Servis</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">{ta("servis.kpiProfitTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className={`text-2xl font-bold ${summary.net_profit >= 0 ? "text-foreground" : "text-rose-500"}`}>
               {formatTWD(summary.net_profit)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Modal keluar: {formatTWD(summary.total_cost)} (6004)
+              {ta("servis.kpiProfitDesc", { amount: formatTWD(summary.total_cost) })}
             </p>
           </CardContent>
         </Card>
@@ -650,7 +648,7 @@ export default function ServisPage() {
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          placeholder="Cari no. servis / pelanggan / tipe HP / IMEI..."
+          placeholder={ta("servis.searchPlaceholder")}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -667,12 +665,12 @@ export default function ServisPage() {
               setPage(1);
             }}
             options={[
-              { value: "all", label: "Semua Pengerjaan" },
-              { value: "queued", label: "Antrian" },
-              { value: "in_progress", label: "Dikerjakan" },
-              { value: "completed", label: "Selesai" },
-              { value: "picked_up", label: "Sudah Diambil" },
-              { value: "cancelled", label: "Batal" },
+              { value: "all", label: ta("servis.allWorkStatuses") },
+              { value: "queued", label: ta("servis.statusQueued") },
+              { value: "in_progress", label: ta("servis.statusInProgress") },
+              { value: "completed", label: ta("servis.statusCompleted") },
+              { value: "picked_up", label: ta("servis.statusPickedUpLong") },
+              { value: "cancelled", label: ta("servis.statusCancelled") },
             ]}
           />
         </div>
@@ -685,10 +683,10 @@ export default function ServisPage() {
               setPage(1);
             }}
             options={[
-              { value: "all", label: "Semua Pembayaran" },
-              { value: "unpaid", label: "Belum Bayar" },
-              { value: "partial", label: "DP / Sebagian" },
-              { value: "paid", label: "Lunas" },
+              { value: "all", label: ta("servis.allPaymentStatuses") },
+              { value: "unpaid", label: ta("servis.payUnpaid") },
+              { value: "partial", label: ta("servis.payPartial") },
+              { value: "paid", label: ta("servis.payPaid") },
             ]}
           />
         </div>
@@ -701,9 +699,9 @@ export default function ServisPage() {
               setPage(1);
             }}
             options={[
-              { value: "all", label: "Semua Cabang" },
-              { value: "room330", label: "Room 330" },
-              { value: "room281", label: "Room 281" },
+              { value: "all", label: ta("common.allBranches") },
+              { value: "room330", label: ta("common.room330") },
+              { value: "room281", label: ta("common.room281") },
             ]}
           />
         </div>
@@ -714,13 +712,13 @@ export default function ServisPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>No. Servis</TableHead>
-              <TableHead>Pelanggan</TableHead>
-              <TableHead>Unit, Keluhan &amp; Note Akun</TableHead>
-              <TableHead>Modal Servis</TableHead>
-              <TableHead>Tagihan &amp; Dibayar</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
+              <TableHead>{ta("servis.colServiceNo")}</TableHead>
+              <TableHead>{ta("servis.colCustomer")}</TableHead>
+              <TableHead>{ta("servis.colDeviceIssue")}</TableHead>
+              <TableHead>{ta("servis.colCost")}</TableHead>
+              <TableHead>{ta("servis.colFeePaid")}</TableHead>
+              <TableHead>{ta("servis.colStatus")}</TableHead>
+              <TableHead className="text-right">{ta("servis.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -733,7 +731,7 @@ export default function ServisPage() {
             ) : orders.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  Belum ada data servis yang cocok.
+                  {ta("servis.emptyTable")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -750,9 +748,9 @@ export default function ServisPage() {
                   <TableRow key={order.id}>
                     <TableCell className="align-top">
                       <p className="font-mono text-xs font-semibold">{order.service_number}</p>
-                      <p className="text-[11px] text-muted-foreground">{formatDateTimeID(order.received_at)}</p>
+                      <p className="text-[11px] text-muted-foreground">{fmtDateTime(order.received_at)}</p>
                       <Badge variant="outline" className="mt-1 text-[10px] uppercase">
-                        {getBranchLabel(order.branch)}
+                        {branchLabel(order.branch)}
                       </Badge>
                     </TableCell>
                     <TableCell className="align-top">
@@ -776,7 +774,7 @@ export default function ServisPage() {
                         <div className="mt-1.5 flex items-start gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-[11px]">
                           <KeyRound className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
                           <span className="font-mono flex-1 break-all">
-                            {isNoteShown ? order.account_security_note : "•••••••• (Akun/PIN tersimpan)"}
+                            {isNoteShown ? order.account_security_note : ta("servis.maskedSecurityNote")}
                           </span>
                           <button
                             type="button"
@@ -784,7 +782,7 @@ export default function ServisPage() {
                               setRevealedNotes((prev) => ({ ...prev, [order.id]: !prev[order.id] }))
                             }
                             className="text-muted-foreground hover:text-foreground shrink-0"
-                            title={isNoteShown ? "Sembunyikan note akun/password" : "Lihat note akun/password"}
+                            title={isNoteShown ? ta("servis.hideSecurityTitle") : ta("servis.showSecurityTitle")}
                           >
                             {isNoteShown ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                           </button>
@@ -793,18 +791,18 @@ export default function ServisPage() {
                     </TableCell>
                     <TableCell className="align-top text-xs">
                       <p className="font-medium">{formatTWD(cost)}</p>
-                      {order.cost_account?.name && (
-                        <p className="text-[11px] text-muted-foreground">{order.cost_account.name}</p>
+                      {order.cost_account && (
+                        <p className="text-[11px] text-muted-foreground">{accountName(order.cost_account)}</p>
                       )}
                     </TableCell>
                     <TableCell className="align-top text-xs space-y-0.5">
                       <p className="font-semibold text-sm">{formatTWD(paid)}</p>
-                      <p className="text-muted-foreground">Tagihan: {formatTWD(fee)}</p>
+                      <p className="text-muted-foreground">{ta("servis.feePrefix", { amount: formatTWD(fee) })}</p>
                       {remaining > 0 && (
-                        <p className="text-amber-500 font-medium">Sisa: {formatTWD(remaining)}</p>
+                        <p className="text-amber-500 font-medium">{ta("servis.remainingPrefix", { amount: formatTWD(remaining) })}</p>
                       )}
                       <p className={profit >= 0 ? "text-emerald-500 font-medium" : "text-rose-500 font-medium"}>
-                        Laba: {formatTWD(profit)}
+                        {ta("servis.profitPrefix", { amount: formatTWD(profit) })}
                       </p>
                     </TableCell>
                     <TableCell className="align-top space-y-1.5">
@@ -815,7 +813,7 @@ export default function ServisPage() {
                               <button
                                 type="button"
                                 disabled={isLocked(`status-srv-${order.id}`)}
-                                title="Klik untuk ubah status pengerjaan"
+                                title={ta("servis.statusTriggerTitle")}
                                 className="inline-flex items-center gap-1 rounded-full focus:outline-none cursor-pointer disabled:opacity-60"
                               />
                             }
@@ -827,7 +825,7 @@ export default function ServisPage() {
                               {isLocked(`status-srv-${order.id}`) ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />
                               ) : null}
-                              <span>{STATUS_LABELS[order.status]}</span>
+                              <span>{statusLabels[order.status]}</span>
                               <ChevronDown className="h-3 w-3 opacity-70" />
                             </Badge>
                           </DropdownMenuTrigger>
@@ -835,7 +833,7 @@ export default function ServisPage() {
                             align="start"
                             className="border border-border bg-popover shadow-xl min-w-[170px]"
                           >
-                            {SERVICE_STATUS_OPTIONS.map((opt) => (
+                            {serviceStatusOptions.map((opt) => (
                               <DropdownMenuItem
                                 key={opt.value}
                                 variant={opt.value === "cancelled" ? "destructive" : "default"}
@@ -854,7 +852,7 @@ export default function ServisPage() {
                           variant="outline"
                           className={`text-[10px] ${paymentStatusBadgeClass(order.payment_status)}`}
                         >
-                          {PAYMENT_STATUS_LABELS[order.payment_status]}
+                          {paymentStatusLabels[order.payment_status]}
                         </Badge>
                       </div>
                     </TableCell>
@@ -863,13 +861,13 @@ export default function ServisPage() {
                         {order.payment_status !== "paid" && order.status !== "cancelled" && (
                           <Button size="sm" variant="outline" onClick={() => openPayModal(order)}>
                             <CreditCard className="h-3.5 w-3.5 mr-1" />
-                            Bayar
+                            {ta("servis.payBtn")}
                           </Button>
                         )}
                         <Button
                           size="icon"
                           variant="ghost"
-                          title="Nota / Tanda Terima Servis"
+                          title={ta("servis.receiptBtnTitle")}
                           onClick={() => {
                             setReceiptOrder(order);
                             setReceiptOpen(true);
@@ -880,7 +878,7 @@ export default function ServisPage() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          title="Edit / Detail Servis"
+                          title={ta("servis.editBtnTitle")}
                           onClick={() => openEditModal(order)}
                         >
                           <Edit2 className="h-4 w-4" />
@@ -893,7 +891,7 @@ export default function ServisPage() {
                                   size="icon"
                                   variant="ghost"
                                   className="text-destructive hover:bg-destructive/10"
-                                  title="Hapus Order"
+                                  title={ta("servis.deleteBtnTitle")}
                                   disabled={isLocked(`del-srv-${order.id}`)}
                                 />
                               }
@@ -906,18 +904,21 @@ export default function ServisPage() {
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                               <AlertDialogHeader>
-                                <AlertDialogTitle>Hapus Order Servis?</AlertDialogTitle>
+                                <AlertDialogTitle>{ta("servis.deleteConfirmTitle")}</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  Order servis {order.service_number} ({order.device_type}) akan dihapus.
+                                  {ta("servis.deleteConfirmDesc", {
+                                    number: order.service_number,
+                                    device: order.device_type,
+                                  })}
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
-                                <AlertDialogCancel>Batal</AlertDialogCancel>
+                                <AlertDialogCancel>{ta("common.cancel")}</AlertDialogCancel>
                                 <AlertDialogAction
                                   className="bg-destructive text-destructive-foreground"
                                   onClick={() => handleDeleteOrder(order)}
                                 >
-                                  Hapus
+                                  {ta("common.delete")}
                                 </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
@@ -936,7 +937,7 @@ export default function ServisPage() {
       <TablePagination
         meta={meta}
         perPage={perPage}
-        itemLabel="servis"
+        itemLabel={ta("servis.paginationLabel")}
         isLoading={isLoading}
         onPageChange={setPage}
         onPerPageChange={(next) => {
@@ -950,7 +951,9 @@ export default function ServisPage() {
         <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingOrder ? `Edit Servis ${editingOrder.service_number}` : "Input Order Servis Unit HP"}
+              {editingOrder
+                ? ta("servis.formEditTitle", { number: editingOrder.service_number })
+                : ta("servis.formCreateTitle")}
             </DialogTitle>
           </DialogHeader>
 
@@ -959,7 +962,7 @@ export default function ServisPage() {
             <div className="grid sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label>1. Data Pelanggan *</Label>
+                  <Label>{ta("servis.customerFieldLabel")}</Label>
                   <Button
                     type="button"
                     size="sm"
@@ -967,13 +970,13 @@ export default function ServisPage() {
                     className="h-6 px-2 text-xs text-[var(--red)]"
                     onClick={() => setNewCustomerOpen(true)}
                   >
-                    <UserPlus className="h-3.5 w-3.5 mr-1" /> Pelanggan Baru
+                    <UserPlus className="h-3.5 w-3.5 mr-1" /> {ta("servis.newCustomerQuickBtn")}
                   </Button>
                 </div>
                 <SearchableSelect
                   value={customerId}
-                  placeholder="Pilih pelanggan..."
-                  searchPlaceholder="Cari nama / no. HP..."
+                  placeholder={ta("servis.customerPlaceholder")}
+                  searchPlaceholder={ta("servis.customerSearch")}
                   onValueChange={setCustomerId}
                   options={customers.map((c) => ({
                     value: String(c.id),
@@ -983,14 +986,14 @@ export default function ServisPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Cabang</Label>
+                <Label>{ta("common.branch")}</Label>
                 <SearchableSelect
                   value={branch}
                   searchable={false}
                   onValueChange={(v) => handleBranchChange(v as "room330" | "room281")}
                   options={[
-                    { value: "room330", label: "Room 330" },
-                    { value: "room281", label: "Room 281" },
+                    { value: "room330", label: ta("common.room330") },
+                    { value: "room281", label: ta("common.room281") },
                   ]}
                 />
               </div>
@@ -999,25 +1002,25 @@ export default function ServisPage() {
             {/* 2. Tipe HP & IMEI */}
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>2. Tipe HP / Perangkat *</Label>
+                <Label>{ta("servis.deviceFieldLabel")}</Label>
                 <Input
                   value={deviceType}
                   onChange={(e) => setDeviceType(e.target.value)}
-                  placeholder="Contoh: iPhone 15 Pro Max / Samsung S24"
+                  placeholder={ta("servis.devicePlaceholder")}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>IMEI / Serial Number (Opsional)</Label>
+                <Label>{ta("servis.imeiFieldLabel")}</Label>
                 <div className="flex items-center gap-2">
                   <Input
                     value={imeiOrSn}
                     onChange={(e) => setImeiOrSn(e.target.value)}
-                    placeholder="Scan atau ketik IMEI / S/N"
+                    placeholder={ta("servis.imeiPlaceholder")}
                     className="font-mono flex-1"
                   />
                   <ImeiCameraScanner
                     onScan={handleScannedImei}
-                    buttonLabel="Scan"
+                    buttonLabel={ta("servis.scanBtnLabel")}
                     buttonSize="default"
                     className="shrink-0"
                   />
@@ -1028,25 +1031,25 @@ export default function ServisPage() {
             {/* 3. Keterangan Servis & Note Akun/Password */}
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label>3. Keterangan Servis / Kerusakan *</Label>
+                <Label>{ta("servis.issueFieldLabel")}</Label>
                 <Textarea
                   rows={2}
                   value={serviceDescription}
                   onChange={(e) => setServiceDescription(e.target.value)}
-                  placeholder="Contoh: Ganti LCD Original, ganti baterai, mati total, bypass / flash..."
+                  placeholder={ta("servis.issuePlaceholder")}
                 />
               </div>
 
               <div className="space-y-1.5">
                 <Label className="flex items-center gap-1.5">
                   <KeyRound className="h-3.5 w-3.5 text-amber-500" />
-                  Note Akun / Password / PIN HP
+                  {ta("servis.securityNoteLabel")}
                 </Label>
                 <Textarea
                   rows={2}
                   value={accountSecurityNote}
                   onChange={(e) => setAccountSecurityNote(e.target.value)}
-                  placeholder="Contoh: PIN Layar: 2580, Pola L, Apple ID / iCloud, Akun Google, dll (tidak tercetak di struk)"
+                  placeholder={ta("servis.securityNotePlaceholder")}
                   className="font-mono text-xs"
                 />
               </div>
@@ -1055,11 +1058,11 @@ export default function ServisPage() {
             {/* 4. Modal Servis, Tagihan & Pembayaran */}
             <div className="rounded-lg border p-3.5 space-y-3 bg-muted/20">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                4. Biaya Modal &amp; Pembayaran Pelanggan
+                {ta("servis.financeSectionTitle")}
               </p>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Modal Servis (NT$)</Label>
+                  <Label>{ta("servis.costLabel")}</Label>
                   <Input
                     type="number"
                     min={0}
@@ -1068,19 +1071,19 @@ export default function ServisPage() {
                     placeholder="0"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Masuk ke akun 6004 (Beban Servis) &amp; memotong kas dipilih.
+                    {ta("servis.costHint")}
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Sumber Kas/Bank Modal Servis</Label>
+                  <Label>{ta("servis.costAccountLabel")}</Label>
                   <SearchableSelect
                     value={costAccountId}
                     searchable={false}
-                    placeholder="Pilih akun kas/bank"
+                    placeholder={ta("servis.costAccountPlaceholder")}
                     onValueChange={setCostAccountId}
                     options={paymentAccounts.map((acc) => ({
                       value: String(acc.id),
-                      label: `${acc.code} - ${acc.name}`,
+                      label: `${acc.code} - ${accountName(acc)}`,
                     }))}
                   />
                 </div>
@@ -1089,14 +1092,14 @@ export default function ServisPage() {
               <div className="grid sm:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label>Harga Jasa / Tagihan Pelanggan (NT$)</Label>
+                    <Label>{ta("servis.feeLabel")}</Label>
                     {!editingOrder && Number(serviceFee || 0) > 0 && (
                       <button
                         type="button"
                         className="text-[11px] text-[var(--red)] hover:underline"
                         onClick={() => setPaidAmount(serviceFee)}
                       >
-                        Bayar Lunas
+                        {ta("servis.payFullShortcut")}
                       </button>
                     )}
                   </div>
@@ -1111,25 +1114,25 @@ export default function ServisPage() {
 
                 {!editingOrder ? (
                   <div className="space-y-1.5">
-                    <Label>Dibayar Pelanggan Sekarang (NT$)</Label>
+                    <Label>{ta("servis.paidNowLabel")}</Label>
                     <Input
                       type="number"
                       min={0}
                       value={paidAmount}
                       onChange={(e) => setPaidAmount(e.target.value)}
-                      placeholder="0 (isi 0 jika bayar nanti / isi sebagian untuk DP)"
+                      placeholder={ta("servis.paidNowPlaceholder")}
                     />
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    <Label>Sudah Dibayar Pelanggan</Label>
+                    <Label>{ta("servis.alreadyPaidLabel")}</Label>
                     <div className="h-10 px-3 rounded-lg border bg-muted/40 flex items-center justify-between text-sm">
                       <span className="font-semibold">{formatTWD(Number(editingOrder.paid_amount || 0))}</span>
                       <Badge
                         variant="outline"
                         className={`text-[10px] ${paymentStatusBadgeClass(editingOrder.payment_status)}`}
                       >
-                        {PAYMENT_STATUS_LABELS[editingOrder.payment_status]}
+                        {paymentStatusLabels[editingOrder.payment_status]}
                       </Badge>
                     </div>
                   </div>
@@ -1139,29 +1142,29 @@ export default function ServisPage() {
               {!editingOrder && Number(paidAmount || 0) > 0 && (
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label>Metode Pembayaran</Label>
+                    <Label>{ta("servis.payMethodLabel")}</Label>
                     <SearchableSelect
                       value={paymentMethod}
                       searchable={false}
                       onValueChange={(v) => setPaymentMethod(v as ServicePaymentMethod)}
                       options={[
-                        { value: "cash", label: "Tunai (Cash)" },
-                        { value: "transfer", label: "Transfer Bank" },
-                        { value: "linepay", label: "Line Pay" },
-                        { value: "mixed", label: "Campuran" },
+                        { value: "cash", label: ta("common.cash") },
+                        { value: "transfer", label: ta("common.transfer") },
+                        { value: "linepay", label: ta("common.linepay") },
+                        { value: "mixed", label: ta("common.mixed") },
                       ]}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Masuk ke Akun Kas/Bank</Label>
+                    <Label>{ta("servis.payAccountLabel")}</Label>
                     <SearchableSelect
                       value={paymentAccountId}
                       searchable={false}
-                      placeholder="Pilih akun penerima"
+                      placeholder={ta("servis.payAccountPlaceholder")}
                       onValueChange={setPaymentAccountId}
                       options={paymentAccounts.map((acc) => ({
                         value: String(acc.id),
-                        label: `${acc.code} - ${acc.name}`,
+                        label: `${acc.code} - ${accountName(acc)}`,
                       }))}
                     />
                   </div>
@@ -1169,7 +1172,7 @@ export default function ServisPage() {
               )}
 
               <div className="flex items-center justify-between text-xs pt-2 border-t">
-                <span className="text-muted-foreground">Estimasi Laba Bersih Servis:</span>
+                <span className="text-muted-foreground">{ta("servis.estProfitLabel")}</span>
                 <span className={`font-bold text-sm ${formEstimatedProfit >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
                   {formatTWD(formEstimatedProfit)}
                 </span>
@@ -1179,20 +1182,20 @@ export default function ServisPage() {
             {/* 5. Status Pengerjaan & Catatan */}
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Status Pengerjaan</Label>
+                <Label>{ta("servis.workStatusLabel")}</Label>
                 <SearchableSelect
                   value={status}
                   searchable={false}
                   onValueChange={(v) => setStatus(v as ServiceOrderStatus)}
-                  options={SERVICE_STATUS_OPTIONS}
+                  options={serviceStatusOptions}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Catatan Tambahan (Opsional)</Label>
+                <Label>{ta("servis.notesOptionalLabel")}</Label>
                 <Input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Kelengkapan (SIM tray/casing) atau estimasi selesai"
+                  placeholder={ta("servis.notesOptionalPlaceholder")}
                 />
               </div>
             </div>
@@ -1200,15 +1203,15 @@ export default function ServisPage() {
             {/* Riwayat Pembayaran saat Edit */}
             {editingOrder && editingOrder.payments && editingOrder.payments.length > 0 && (
               <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-xs font-semibold">Riwayat Pembayaran Pelanggan</p>
+                <p className="text-xs font-semibold">{ta("servis.paymentHistoryTitle")}</p>
                 <div className="space-y-1.5">
                   {editingOrder.payments.map((p) => (
                     <div key={p.id} className="flex items-center justify-between text-xs border-b last:border-0 pb-1 last:pb-0">
                       <div>
-                        <span className="font-medium">{formatDateID(p.payment_date)}</span>
+                        <span className="font-medium">{fmtDate(p.payment_date)}</span>
                         <span className="text-muted-foreground">
                           {" "}
-                          • {PAYMENT_METHOD_LABELS[p.payment_method]} ({p.account?.name || "-"})
+                          • {paymentMethodLabels[p.payment_method]} ({accountName(p.account)})
                         </span>
                         {p.notes && <span className="text-muted-foreground"> — {p.notes}</span>}
                       </div>
@@ -1221,7 +1224,7 @@ export default function ServisPage() {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)} disabled={isSavingOrder}>
-                Batal
+                {ta("common.cancel")}
               </Button>
               <Button
                 type="button"
@@ -1230,7 +1233,7 @@ export default function ServisPage() {
                 className="bg-[var(--red)] hover:bg-[var(--red-hover)] text-white"
               >
                 {isSavingOrder && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
-                {editingOrder ? "Simpan Perubahan" : "Simpan Order Servis"}
+                {editingOrder ? ta("servis.saveChangesBtn") : ta("servis.saveOrderBtn")}
               </Button>
             </div>
           </div>
@@ -1241,28 +1244,28 @@ export default function ServisPage() {
       <Dialog open={newCustomerOpen} onOpenChange={setNewCustomerOpen}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle>Tambah Pelanggan Baru</DialogTitle>
+            <DialogTitle>{ta("servis.quickCustTitle")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 pt-2">
             <div className="space-y-1.5">
-              <Label>Nama Pelanggan *</Label>
-              <Input value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="Nama lengkap" />
+              <Label>{ta("servis.quickCustName")}</Label>
+              <Input value={custName} onChange={(e) => setCustName(e.target.value)} placeholder={ta("servis.quickCustNamePlaceholder")} />
             </div>
             <div className="space-y-1.5">
-              <Label>No. HP / WhatsApp</Label>
+              <Label>{ta("servis.quickCustPhone")}</Label>
               <Input value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="09xx-xxx-xxx" />
             </div>
             <div className="space-y-1.5">
-              <Label>No. ARC / KTP (Opsional)</Label>
-              <Input value={custIdNo} onChange={(e) => setCustIdNo(e.target.value)} placeholder="Nomor identitas" />
+              <Label>{ta("servis.quickCustId")}</Label>
+              <Input value={custIdNo} onChange={(e) => setCustIdNo(e.target.value)} placeholder={ta("servis.quickCustIdPlaceholder")} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setNewCustomerOpen(false)} disabled={isSavingCust}>
-                Batal
+                {ta("common.cancel")}
               </Button>
               <Button onClick={handleQuickAddCustomer} disabled={isSavingCust}>
                 {isSavingCust && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
-                Simpan Pelanggan
+                {ta("servis.quickCustSaveBtn")}
               </Button>
             </div>
           </div>
@@ -1273,31 +1276,31 @@ export default function ServisPage() {
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
         <DialogContent className="sm:max-w-[440px]">
           <DialogHeader>
-            <DialogTitle>Catat Pembayaran Servis</DialogTitle>
+            <DialogTitle>{ta("servis.payModalTitle")}</DialogTitle>
           </DialogHeader>
           {payOrder && (
             <div className="space-y-4 pt-2">
               <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">No. Servis:</span>
+                  <span className="text-muted-foreground">{ta("servis.payModalOrderNo")}</span>
                   <span className="font-mono font-semibold">{payOrder.service_number}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Pelanggan / Unit:</span>
+                  <span className="text-muted-foreground">{ta("servis.payModalCustomerDevice")}</span>
                   <span className="font-medium">
                     {payOrder.customer?.name} — {payOrder.device_type}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Total Tagihan:</span>
+                  <span className="text-muted-foreground">{ta("servis.payModalTotalFee")}</span>
                   <span>{formatTWD(Number(payOrder.service_fee || 0))}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Sudah Dibayar:</span>
+                  <span className="text-muted-foreground">{ta("servis.payModalPaid")}</span>
                   <span>{formatTWD(Number(payOrder.paid_amount || 0))}</span>
                 </div>
                 <div className="flex justify-between font-bold text-amber-500 pt-1 border-t">
-                  <span>Sisa Tagihan:</span>
+                  <span>{ta("servis.payModalRemaining")}</span>
                   <span>
                     {formatTWD(Math.max(0, Number(payOrder.service_fee || 0) - Number(payOrder.paid_amount || 0)))}
                   </span>
@@ -1306,59 +1309,59 @@ export default function ServisPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Nominal Bayar (NT$) *</Label>
+                  <Label>{ta("servis.payModalAmount")}</Label>
                   <Input
                     type="number"
                     min={1}
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
-                    placeholder="Nominal"
+                    placeholder={ta("servis.payModalAmountPlaceholder")}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Tanggal Bayar</Label>
+                  <Label>{ta("servis.payModalDate")}</Label>
                   <Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Metode</Label>
+                  <Label>{ta("servis.payModalMethod")}</Label>
                   <SearchableSelect
                     value={payMethod}
                     searchable={false}
                     onValueChange={(v) => setPayMethod(v as ServicePaymentMethod)}
                     options={[
-                      { value: "cash", label: "Tunai (Cash)" },
-                      { value: "transfer", label: "Transfer Bank" },
-                      { value: "linepay", label: "Line Pay" },
-                      { value: "mixed", label: "Campuran" },
+                      { value: "cash", label: ta("common.cash") },
+                      { value: "transfer", label: ta("common.transfer") },
+                      { value: "linepay", label: ta("common.linepay") },
+                      { value: "mixed", label: ta("common.mixed") },
                     ]}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Masuk ke Akun</Label>
+                  <Label>{ta("servis.payModalAccount")}</Label>
                   <SearchableSelect
                     value={payAccountId}
                     searchable={false}
-                    placeholder="Pilih akun"
+                    placeholder={ta("servis.payModalAccountPlaceholder")}
                     onValueChange={setPayAccountId}
                     options={paymentAccounts.map((acc) => ({
                       value: String(acc.id),
-                      label: `${acc.code} - ${acc.name}`,
+                      label: `${acc.code} - ${accountName(acc)}`,
                     }))}
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label>Catatan (Opsional)</Label>
-                <Input value={payNotes} onChange={(e) => setPayNotes(e.target.value)} placeholder="Contoh: Pelunasan" />
+                <Label>{ta("servis.payModalNotes")}</Label>
+                <Input value={payNotes} onChange={(e) => setPayNotes(e.target.value)} placeholder={ta("servis.payModalNotesPlaceholder")} />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" onClick={() => setPayOpen(false)} disabled={isSavingPayment}>
-                  Batal
+                  {ta("common.cancel")}
                 </Button>
                 <Button
                   onClick={handleSubmitPayment}
@@ -1366,7 +1369,7 @@ export default function ServisPage() {
                   className="bg-[var(--red)] hover:bg-[var(--red-hover)] text-white"
                 >
                   {isSavingPayment && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
-                  Simpan Pembayaran
+                  {ta("servis.payModalSaveBtn")}
                 </Button>
               </div>
             </div>
@@ -1378,7 +1381,7 @@ export default function ServisPage() {
       <Dialog open={receiptOpen} onOpenChange={setReceiptOpen}>
         <DialogContent className="sm:max-w-[440px]">
           <DialogHeader>
-            <DialogTitle>Tanda Terima &amp; Nota Servis</DialogTitle>
+            <DialogTitle>{ta("servis.receiptModalTitle")}</DialogTitle>
           </DialogHeader>
           {receiptOrder && (
             <div className="space-y-4 pt-2 text-xs">
@@ -1436,14 +1439,14 @@ export default function ServisPage() {
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                * Catatan akun / password HP tidak ikut dicetak atau disalin ke nota pelanggan demi keamanan.
+                {ta("servis.receiptSecurityNotice")}
               </p>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" size="sm" onClick={() => copyServiceReceipt(receiptOrder)}>
-                  <Copy className="h-3.5 w-3.5 mr-1.5" /> Salin WA
+                  <Copy className="h-3.5 w-3.5 mr-1.5" /> {ta("servis.receiptCopyWaBtn")}
                 </Button>
                 <Button size="sm" onClick={() => printServiceReceipt(receiptOrder)}>
-                  <Printer className="h-3.5 w-3.5 mr-1.5" /> Cetak Nota
+                  <Printer className="h-3.5 w-3.5 mr-1.5" /> {ta("servis.receiptPrintBtn")}
                 </Button>
               </div>
             </div>

@@ -5,6 +5,7 @@ import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { ArrowLeftRight, Camera, CheckCircle2, Loader2, X, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,7 @@ export function ImeiCameraScanner({
   buttonSize = "sm",
   className,
 }: ImeiCameraScannerProps) {
+  const { ta } = useAdminI18n();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -50,13 +52,15 @@ export function ImeiCameraScanner({
   const lastCaptureAtRef = useRef(0);
   const onScanRef = useRef(onScan);
   const onScanDualRef = useRef(onScanDual);
+  const taRef = useRef(ta);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const regionId = useId().replace(/:/g, "");
 
   useEffect(() => {
     onScanRef.current = onScan;
     onScanDualRef.current = onScanDual;
-  }, [onScan, onScanDual]);
+    taRef.current = ta;
+  }, [onScan, onScanDual, ta]);
 
   const setSlot1Sync = (val: string) => {
     slot1Ref.current = val;
@@ -148,10 +152,8 @@ export function ImeiCameraScanner({
           }
         );
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Gagal mengakses kamera.";
-        setError(
-          `Tidak dapat membuka kamera (${message}). Pastikan izin kamera diaktifkan & berjalan di localhost/HTTPS.`
-        );
+        const message = err instanceof Error ? err.message : taRef.current("errorBoundary.fallbackMsg");
+        setError(taRef.current("sharedComponents.scannerErrorPrefix", { msg: message }));
       } finally {
         if (active) setStarting(false);
       }
@@ -199,7 +201,7 @@ export function ImeiCameraScanner({
         className={className}
       >
         <Camera className="w-4 h-4 mr-1.5" />
-        {buttonLabel || (dualMode ? "Scan IMEI 1 & 2" : "Scan Kamera")}
+        {buttonLabel || (dualMode ? ta("sharedComponents.scannerBtnDual") : ta("sharedComponents.scannerBtnSingle"))}
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -207,15 +209,15 @@ export function ImeiCameraScanner({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Camera className="w-5 h-5 text-[var(--red)]" />
-              {dualMode ? "Scan Barcode IMEI 1 & IMEI 2" : "Scan Barcode IMEI / Serial"}
+              {dualMode ? ta("sharedComponents.scannerTitleDual") : ta("sharedComponents.scannerTitleSingle")}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">
               {dualMode
-                ? "Arahkan kamera ke IMEI 1 lalu geser ke IMEI 2 di dus atau layar *#06#. Kamera otomatis menutup setelah kedua IMEI tertangkap."
-                : "Arahkan kamera ke barcode IMEI di dus kotak HP atau ketik *#06# di layar HP lalu scan barcodenya."}
+                ? ta("sharedComponents.scannerDescDual")
+                : ta("sharedComponents.scannerDescSingle")}
             </p>
 
             <div className="relative rounded-xl overflow-hidden border bg-black min-h-[250px] flex items-center justify-center">
@@ -223,7 +225,7 @@ export function ImeiCameraScanner({
               {starting && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 text-white gap-2">
                   <Loader2 className="w-6 h-6 animate-spin" />
-                  <span className="text-xs">Menyalakan kamera...</span>
+                  <span className="text-xs">{ta("sharedComponents.scannerStarting")}</span>
                 </div>
               )}
               {error && (
@@ -244,7 +246,7 @@ export function ImeiCameraScanner({
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> {slot1}
                       </span>
                     ) : (
-                      <span className="text-muted-foreground italic">Menunggu scan IMEI 1...</span>
+                      <span className="text-muted-foreground italic">{ta("sharedComponents.scannerWaitImei1")}</span>
                     )}
                   </div>
                   {slot1 && (
@@ -263,7 +265,7 @@ export function ImeiCameraScanner({
                       </span>
                     ) : (
                       <span className="text-muted-foreground italic">
-                        {slot1 ? "Geser kamera ke barcode IMEI 2..." : "Opsional (Dual SIM / eSIM)"}
+                        {slot1 ? ta("sharedComponents.scannerMoveImei2") : ta("sharedComponents.scannerOptionalImei2")}
                       </span>
                     )}
                   </div>
@@ -280,21 +282,21 @@ export function ImeiCameraScanner({
               {dualMode ? (
                 <>
                   <Button type="button" variant="ghost" size="sm" onClick={swapSlots} disabled={!slot1 && !slot2}>
-                    <ArrowLeftRight className="w-3.5 h-3.5 mr-1" /> Tukar 1 ↔ 2
+                    <ArrowLeftRight className="w-3.5 h-3.5 mr-1" /> {ta("sharedComponents.scannerSwap")}
                   </Button>
                   <div className="flex gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
-                      Batal
+                      {ta("common.cancel")}
                     </Button>
                     <Button type="button" size="sm" onClick={confirmDual} disabled={!slot1}>
-                      {slot2 ? "Pakai Keduanya" : "Selesai (1 IMEI Saja)"}
+                      {slot2 ? ta("sharedComponents.scannerUseBoth") : ta("sharedComponents.scannerSingleDone")}
                     </Button>
                   </div>
                 </>
               ) : (
                 <div className="flex justify-end w-full">
                   <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                    Tutup
+                    {ta("common.close")}
                   </Button>
                 </div>
               )}

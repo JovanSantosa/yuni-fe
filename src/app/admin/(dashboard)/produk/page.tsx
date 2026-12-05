@@ -1,7 +1,7 @@
 // @ts-nocheck
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -23,7 +23,6 @@ import {
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,27 +34,7 @@ import { useActionLock } from "@/hooks/useActionLock";
 import { toLocalDateInput } from "@/lib/date";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TablePagination, extractPaginationMeta } from "@/components/admin/TablePagination";
-
-const productSchema = z.object({
-  category_id: z.coerce.number().min(1, "Pilih kategori"),
-  brand_id: z.coerce.number().optional().nullable(),
-  device_series_id: z.coerce.number().optional().nullable(),
-  name: z.string().min(1, "Nama wajib diisi"),
-  description: z.string().optional(),
-  price: z.coerce.number().min(0),
-  cost_price: z.coerce.number().min(0).default(0),
-  condition: z.enum(["new", "used"]),
-  is_serialized: z.boolean().default(true),
-  stock: z.coerce.number().min(0).default(0),
-  stock_room330: z.coerce.number().min(0).default(0),
-  stock_room281: z.coerce.number().min(0).default(0),
-  branch: z.enum(["room330", "room281", "both"]),
-  is_featured: z.boolean().default(false),
-  is_active: z.boolean().default(true),
-  wa_message_template: z.string().optional(),
-  meta_title: z.string().optional(),
-  meta_description: z.string().optional(),
-});
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 
 const emptyUnitState = (): UnitFormState => ({
   imei_1: "",
@@ -76,6 +55,32 @@ const emptyUnitState = (): UnitFormState => ({
 });
 
 export default function ProdukPage() {
+  const { ta, branchLabel, accountName } = useAdminI18n();
+  const productSchema = useMemo(
+    () =>
+      z.object({
+        category_id: z.coerce.number().min(1, ta("produk.errCategoryRequired")),
+        brand_id: z.coerce.number().optional().nullable(),
+        device_series_id: z.coerce.number().optional().nullable(),
+        name: z.string().min(1, ta("produk.errNameRequired")),
+        description: z.string().optional(),
+        price: z.coerce.number().min(0),
+        cost_price: z.coerce.number().min(0).default(0),
+        condition: z.enum(["new", "used"]),
+        is_serialized: z.boolean().default(true),
+        stock: z.coerce.number().min(0).default(0),
+        stock_room330: z.coerce.number().min(0).default(0),
+        stock_room281: z.coerce.number().min(0).default(0),
+        branch: z.enum(["room330", "room281", "both"]),
+        is_featured: z.boolean().default(false),
+        is_active: z.boolean().default(true),
+        wa_message_template: z.string().optional(),
+        meta_title: z.string().optional(),
+        meta_description: z.string().optional(),
+      }),
+    [ta]
+  );
+
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [search, setSearch] = useState("");
@@ -189,11 +194,11 @@ export default function ProdukPage() {
             requireAuth: true,
             body: JSON.stringify(payload),
           });
-          toast.success("Produk katalog diperbarui");
+          toast.success(ta("produk.toastCatalogUpdated"));
           setIsFormOpen(false);
           await Promise.all([mutate(), mutateAllProducts()]);
         } catch (e: any) {
-          toast.error("Gagal menyimpan produk", { description: e.message });
+          toast.error(ta("produk.toastCatalogSaveErr"), { description: e.message });
         }
       },
       { key: "save-product" }
@@ -205,7 +210,7 @@ export default function ProdukPage() {
       async () => {
         try {
           await fetchApi(`/admin/products/${id}`, { method: "DELETE", requireAuth: true });
-          toast.success("Produk beserta unit belum terjual berhasil dihapus");
+          toast.success(ta("produk.toastCatalogDeleted"));
           if (products.length === 1 && page > 1) {
             setPage((p) => Math.max(1, p - 1));
           }
@@ -215,7 +220,7 @@ export default function ProdukPage() {
           }
           await Promise.all([mutate(), mutateAllProducts(), mutateUnits()]);
         } catch (e: any) {
-          toast.error("Gagal menghapus", { description: e.message });
+          toast.error(ta("produk.toastDeleteErr"), { description: e.message });
         }
       },
       { key: `del-prod-${id}` }
@@ -227,13 +232,13 @@ export default function ProdukPage() {
       async () => {
         try {
           await fetchApi(`/admin/units/${unitId}`, { method: "DELETE", requireAuth: true });
-          toast.success("Unit IMEI berhasil dihapus");
+          toast.success(ta("produk.toastUnitDeleted"));
           if (units.length === 1 && unitPage > 1) {
             setUnitPage((p) => Math.max(1, p - 1));
           }
           await Promise.all([mutateUnits(), mutate(), mutateAllProducts()]);
         } catch (e: any) {
-          toast.error("Gagal menghapus unit", { description: e.message });
+          toast.error(ta("produk.toastUnitDeleteErr"), { description: e.message });
         }
       },
       { key: `del-unit-${unitId}` }
@@ -253,7 +258,7 @@ export default function ProdukPage() {
               : `/admin/products/${imageTarget.product.id}/images`;
           const res = await fetchApi(endpoint, { method: "POST", requireAuth: true, body: formData });
           const created = res?.data || [];
-          toast.success("Foto berhasil diupload");
+          toast.success(ta("produk.toastPhotoUploaded"));
           setSelectedFiles([]);
           if (imageTarget.type === "unit") {
             setImageTarget({
@@ -268,7 +273,7 @@ export default function ProdukPage() {
           }
           await Promise.all([mutateUnits(), mutate()]);
         } catch (e: any) {
-          toast.error("Gagal upload", { description: e.message });
+          toast.error(ta("produk.toastUploadErr"), { description: e.message });
         }
       },
       { key: "upload-images" }
@@ -285,7 +290,7 @@ export default function ProdukPage() {
               ? `/admin/units/${imageTarget.unit.id}/images/${imageId}`
               : `/admin/products/${imageTarget.product.id}/images/${imageId}`;
           await fetchApi(endpoint, { method: "DELETE", requireAuth: true });
-          toast.success("Foto dihapus");
+          toast.success(ta("produk.toastPhotoDeleted"));
           if (imageTarget.type === "unit") {
             setImageTarget({
               type: "unit",
@@ -305,7 +310,7 @@ export default function ProdukPage() {
           }
           await Promise.all([mutateUnits(), mutate()]);
         } catch (e: any) {
-          toast.error("Gagal hapus foto", { description: e.message });
+          toast.error(ta("produk.toastPhotoDeleteErr"), { description: e.message });
         }
       },
       { key: `del-img-${imageId}` }
@@ -364,11 +369,11 @@ export default function ProdukPage() {
               warranty_days: Number(unitForm.warranty_days || 30),
             }),
           });
-          toast.success("Unit diperbarui");
+          toast.success(ta("produk.toastUnitUpdated"));
           setUnitDialogOpen(false);
           await Promise.all([mutateUnits(), mutate()]);
         } catch (e: any) {
-          toast.error("Gagal menyimpan unit", { description: e.message });
+          toast.error(ta("produk.toastUnitSaveErr"), { description: e.message });
         }
       },
       { key: "save-unit" }
@@ -390,39 +395,48 @@ export default function ProdukPage() {
               description: repairDesc,
             }),
           });
-          toast.success("Biaya servis ditambahkan ke HPP unit");
+          toast.success(ta("produk.toastRepairAdded"));
           setRepairDialogOpen(false);
           await mutateUnits();
         } catch (e: any) {
-          toast.error("Gagal mencatat servis", { description: e.message });
+          toast.error(ta("produk.toastRepairErr"), { description: e.message });
         }
       },
       { key: "submit-repair" }
     );
   };
 
+  const unitStatusLabel = (st: string) => {
+    if (st === "available") return ta("common.available");
+    if (st === "reserved") return ta("common.reserved");
+    if (st === "sold") return ta("common.sold");
+    if (st === "in_service") return ta("common.in_service");
+    if (st === "returned") return ta("common.returned");
+    return st;
+  };
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Etalase Produk &amp; Unit IMEI</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{ta("produk.title")}</h1>
         <p className="text-muted-foreground mt-1">
-          Kelola informasi katalog, unit fisik IMEI, serta <strong>foto etalase per unit</strong>. Penambahan stok &amp; barang baru dilakukan terpusat di menu{" "}
+          {ta("produk.subtitlePrefix")}{" "}
           <Link href="/admin/pembelian" className="text-[var(--red)] font-medium hover:underline">
-            Stok Masuk &amp; Pembelian
+            {ta("produk.subtitleLink")}
           </Link>.
         </p>
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "etalase" | "units")}>
         <TabsList>
-          <TabsTrigger value="etalase">Etalase Katalog ({catalogMeta.total})</TabsTrigger>
-          <TabsTrigger value="units">Unit Fisik &amp; Foto Etalase ({unitsMeta.total})</TabsTrigger>
+          <TabsTrigger value="etalase">{ta("produk.tabCatalog", { count: catalogMeta.total })}</TabsTrigger>
+          <TabsTrigger value="units">{ta("produk.tabUnits", { count: unitsMeta.total })}</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: ETALASE KATALOG */}
         <TabsContent value="etalase" className="space-y-4 pt-4">
           <div className="flex gap-2 max-w-sm">
-            <Input placeholder="Cari nama produk..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="bg-card" />
+            <Input placeholder={ta("produk.searchCatalogPh")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="bg-card" />
             <Button variant="outline" size="icon" onClick={() => mutate()}><Filter className="h-4 w-4" /></Button>
           </div>
 
@@ -430,12 +444,12 @@ export default function ProdukPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-16">Foto</TableHead>
-                  <TableHead>Produk Katalog</TableHead>
-                  <TableHead>Harga Tampil</TableHead>
-                  <TableHead>Stok (330 / 281)</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableHead className="w-16">{ta("produk.colPhoto")}</TableHead>
+                  <TableHead>{ta("produk.colCatalogProduct")}</TableHead>
+                  <TableHead>{ta("produk.colDisplayPrice")}</TableHead>
+                  <TableHead>{ta("produk.colBranchStock")}</TableHead>
+                  <TableHead>{ta("produk.colStatus")}</TableHead>
+                  <TableHead className="text-right">{ta("produk.colActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -444,9 +458,9 @@ export default function ProdukPage() {
                 ) : products.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="h-28 text-center text-muted-foreground">
-                      Belum ada produk. Tambahkan stok awal atau pembelian baru melalui menu{" "}
+                      {ta("produk.emptyCatalogPrefix")}{" "}
                       <Link href="/admin/pembelian" className="text-[var(--red)] font-semibold hover:underline">
-                        Stok Masuk &amp; Pembelian
+                        {ta("produk.subtitleLink")}
                       </Link>.
                     </TableCell>
                   </TableRow>
@@ -465,11 +479,11 @@ export default function ProdukPage() {
                             {coverUrl ? (
                               <Image src={coverUrl} alt="" fill unoptimized className="object-cover" />
                             ) : (
-                              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">No img</div>
+                              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">{ta("produk.noImg")}</div>
                             )}
                             {catalogCount === 0 && unitPhotoCount > 0 && (
                               <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[8px] text-center text-white py-0.5 leading-none">
-                                Auto Unit
+                                {ta("produk.autoUnitBadge")}
                               </span>
                             )}
                           </div>
@@ -478,14 +492,14 @@ export default function ProdukPage() {
                           <p className="font-medium line-clamp-1">{prod.name}</p>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <Badge variant="secondary" className="text-[10px]">
-                              {prod.category?.name}{prod.category && !prod.category.is_active ? " (Nonaktif)" : ""}
+                              {prod.category?.name}{prod.category && !prod.category.is_active ? ta("produk.inactiveSuffix") : ""}
                             </Badge>
                             {prod.brand && <Badge variant="outline" className="text-[10px]">{prod.brand.name}</Badge>}
                             {prod.device_series && <Badge variant="outline" className="text-[10px]">{prod.device_series.name}</Badge>}
-                            <Badge variant="outline" className="text-[10px]">{prod.is_serialized !== false ? "Per-IMEI" : "Non-IMEI"}</Badge>
+                            <Badge variant="outline" className="text-[10px]">{prod.is_serialized !== false ? ta("produk.perImeiBadge") : ta("produk.nonImeiBadge")}</Badge>
                             {prod.is_serialized !== false && (
                               <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                                {catalogCount} cover • {unitPhotoCount} foto unit
+                                {ta("produk.photoCountSummary", { cover: catalogCount, unit: unitPhotoCount })}
                               </Badge>
                             )}
                           </div>
@@ -493,31 +507,31 @@ export default function ProdukPage() {
                         <TableCell className="font-medium">{formatTWD(prod.price)}</TableCell>
                         <TableCell>
                           <Badge variant={prod.stock <= 0 ? "destructive" : "outline"}>
-                            {prod.stock} unit ({prod.stock_room330 ?? 0}/{prod.stock_room281 ?? 0})
+                            {ta("produk.stockUnitsSummary", { total: prod.stock, r330: prod.stock_room330 ?? 0, r281: prod.stock_room281 ?? 0 })}
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          {prod.is_active ? <span className="text-green-600 dark:text-green-400 text-sm">Aktif</span> : <span className="text-muted-foreground text-sm">Nonaktif</span>}
+                          {prod.is_active ? <span className="text-green-600 dark:text-green-400 text-sm">{ta("common.active")}</span> : <span className="text-muted-foreground text-sm">{ta("common.inactive")}</span>}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
                             <Button
                               variant="outline"
                               size="sm"
-                              title="Upload foto utama / cover yang tampil di halaman Katalog (/katalog)"
+                              title={ta("produk.catalogPhotoBtnTitle")}
                               onClick={() => {
                                 setImageTarget({ type: "product", product: prod });
                                 setSelectedFiles([]);
                               }}
                             >
                               <ImagePlus className="h-3.5 w-3.5 mr-1" />
-                              Foto Katalog ({catalogCount})
+                              {ta("produk.catalogPhotoBtn", { count: catalogCount })}
                             </Button>
                             {prod.is_serialized !== false && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                title="Kelola foto fisik per unit IMEI produk ini"
+                                title={ta("produk.unitPhotoBtnTitle")}
                                 onClick={() => {
                                   setUnitProductFilter(String(prod.id));
                                   setUnitPage(1);
@@ -525,24 +539,24 @@ export default function ProdukPage() {
                                 }}
                               >
                                 <ImagePlus className="h-3.5 w-3.5 mr-1" />
-                                Foto Unit ({unitPhotoCount})
+                                {ta("produk.unitPhotoBtn", { count: unitPhotoCount })}
                               </Button>
                             )}
-                            <Button variant="ghost" size="icon" onClick={() => openEdit(prod)} title="Edit Info Katalog"><Edit2 className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" onClick={() => openEdit(prod)} title={ta("produk.editCatalogTitle")}><Edit2 className="h-4 w-4" /></Button>
                             <AlertDialog>
                               <AlertDialogTrigger render={<Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" disabled={isLocked(`del-prod-${prod.id}`)} />}>
                                 {isLocked(`del-prod-${prod.id}`) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                               </AlertDialogTrigger>
                               <AlertDialogContent>
                                 <AlertDialogHeader>
-                                  <AlertDialogTitle>Hapus Produk?</AlertDialogTitle>
+                                  <AlertDialogTitle>{ta("produk.deleteProductTitle")}</AlertDialogTitle>
                                   <AlertDialogDescription>
-                                    Produk katalog beserta seluruh unit fisik yang belum terjual dan foto-fotonya akan ikut dihapus. Produk yang sudah pernah terjual tidak bisa dihapus.
+                                    {ta("produk.deleteProductDesc")}
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
-                                  <AlertDialogCancel disabled={isLocked(`del-prod-${prod.id}`)}>Batal</AlertDialogCancel>
-                                  <AlertDialogAction className="bg-destructive text-destructive-foreground" disabled={isLocked(`del-prod-${prod.id}`)} onClick={() => handleDeleteProduct(prod.id)}>Hapus</AlertDialogAction>
+                                  <AlertDialogCancel disabled={isLocked(`del-prod-${prod.id}`)}>{ta("common.cancel")}</AlertDialogCancel>
+                                  <AlertDialogAction className="bg-destructive text-destructive-foreground" disabled={isLocked(`del-prod-${prod.id}`)} onClick={() => handleDeleteProduct(prod.id)}>{ta("common.delete")}</AlertDialogAction>
                                 </AlertDialogFooter>
                               </AlertDialogContent>
                             </AlertDialog>
@@ -558,7 +572,7 @@ export default function ProdukPage() {
           <TablePagination
             meta={catalogMeta}
             perPage={perPage}
-            itemLabel="produk"
+            itemLabel={ta("produk.paginationProductLabel")}
             isLoading={isLoading}
             onPageChange={setPage}
             onPerPageChange={(next) => {
@@ -572,7 +586,7 @@ export default function ProdukPage() {
         <TabsContent value="units" className="space-y-4 pt-4">
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              placeholder="Cari IMEI 1 / IMEI 2 / SN / Nama..."
+              placeholder={ta("produk.searchUnitPh")}
               value={unitSearch}
               onChange={(e) => {
                 setUnitSearch(e.target.value);
@@ -583,13 +597,13 @@ export default function ProdukPage() {
             <div className="w-60">
               <SearchableSelect
                 value={unitProductFilter}
-                searchPlaceholder="Cari produk katalog..."
+                searchPlaceholder={ta("produk.searchCatalogFilterPh")}
                 onValueChange={(val) => {
                   setUnitProductFilter(val);
                   setUnitPage(1);
                 }}
                 options={[
-                  { value: "all", label: "Semua Produk Katalog" },
+                  { value: "all", label: ta("produk.allCatalogProducts") },
                   ...serializedProducts.map((p) => ({ value: String(p.id), label: p.name })),
                 ]}
               />
@@ -603,11 +617,11 @@ export default function ProdukPage() {
                   setUnitPage(1);
                 }}
                 options={[
-                  { value: "available", label: "Siap Jual (Available)" },
-                  { value: "sold", label: "Terjual (Sold)" },
-                  { value: "in_service", label: "Servis" },
-                  { value: "returned", label: "Retur" },
-                  { value: "all", label: "Semua Status" },
+                  { value: "available", label: ta("produk.unitStatusAvailable") },
+                  { value: "sold", label: ta("produk.unitStatusSold") },
+                  { value: "in_service", label: ta("produk.unitStatusInService") },
+                  { value: "returned", label: ta("produk.unitStatusReturned") },
+                  { value: "all", label: ta("produk.allStatuses") },
                 ]}
               />
             </div>
@@ -620,9 +634,9 @@ export default function ProdukPage() {
                   setUnitPage(1);
                 }}
                 options={[
-                  { value: "all", label: "Semua Cabang" },
-                  { value: "room330", label: "Room 330" },
-                  { value: "room281", label: "Room 281" },
+                  { value: "all", label: ta("common.allBranches") },
+                  { value: "room330", label: ta("common.room330") },
+                  { value: "room281", label: ta("common.room281") },
                 ]}
               />
             </div>
@@ -636,7 +650,7 @@ export default function ProdukPage() {
                 }}
                 className="text-xs"
               >
-                <X className="h-3.5 w-3.5 mr-1" /> Reset Filter Produk
+                <X className="h-3.5 w-3.5 mr-1" /> {ta("produk.resetProductFilter")}
               </Button>
             )}
           </div>
@@ -645,21 +659,21 @@ export default function ProdukPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-20">Foto Unit</TableHead>
-                  <TableHead>Produk &amp; IMEI</TableHead>
-                  <TableHead>Kondisi &amp; Spesifikasi</TableHead>
-                  <TableHead>Cabang</TableHead>
-                  <TableHead>HPP (Modal+Servis)</TableHead>
-                  <TableHead>Harga Jual</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableHead className="w-20">{ta("produk.colUnitPhoto")}</TableHead>
+                  <TableHead>{ta("produk.colProductImei")}</TableHead>
+                  <TableHead>{ta("produk.colConditionSpecs")}</TableHead>
+                  <TableHead>{ta("produk.colBranch")}</TableHead>
+                  <TableHead>{ta("produk.colHpp")}</TableHead>
+                  <TableHead>{ta("produk.colSellingPrice")}</TableHead>
+                  <TableHead>{ta("produk.colStatus")}</TableHead>
+                  <TableHead className="text-right">{ta("produk.colActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {unitsLoading ? (
                   <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></TableCell></TableRow>
                 ) : units.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="h-24 text-center text-muted-foreground">Belum ada unit IMEI yang cocok.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="h-24 text-center text-muted-foreground">{ta("produk.emptyUnits")}</TableCell></TableRow>
                 ) : (
                   units.map((u) => {
                     const totalCost = Number(u.cost_price) + Number(u.repair_cost || 0);
@@ -672,12 +686,12 @@ export default function ProdukPage() {
                             type="button"
                             onClick={() => { setImageTarget({ type: "unit", unit: u }); setSelectedFiles([]); }}
                             className="relative w-12 h-12 rounded-md overflow-hidden bg-muted border block cursor-pointer hover:border-[var(--red)] transition-colors"
-                            title="Klik untuk kelola foto unit ini"
+                            title={ta("produk.manageUnitPhotoTitle")}
                           >
                             {unitCover ? (
                               <Image src={unitCover} alt="" fill unoptimized className="object-cover" />
                             ) : (
-                              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">+ Foto</div>
+                              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">{ta("produk.addPhotoShort")}</div>
                             )}
                             <span className="absolute bottom-0 right-0 px-1 text-[9px] font-bold bg-black/75 text-white rounded-tl">
                               {unitPhotoCount}/5
@@ -692,7 +706,7 @@ export default function ProdukPage() {
                         <TableCell className="text-xs space-y-0.5">
                           <div className="flex items-center gap-1.5">
                             <Badge variant={u.condition === "new" ? "default" : "secondary"} className="text-[10px]">
-                              {u.condition === "new" ? "Baru" : "Bekas"}
+                              {u.condition === "new" ? ta("common.newCond") : ta("common.usedCond")}
                             </Badge>
                             <span>{[u.storage, u.color, u.region_code].filter(Boolean).join(" • ") || "-"}</span>
                           </div>
@@ -700,31 +714,31 @@ export default function ProdukPage() {
                             {[u.cosmetic_grade, u.battery_health ? `BH ${u.battery_health}%` : null, u.icloud_status].filter(Boolean).join(" | ")}
                           </p>
                         </TableCell>
-                        <TableCell className="text-xs uppercase font-medium">{u.branch}</TableCell>
+                        <TableCell className="text-xs uppercase font-medium">{branchLabel(u.branch)}</TableCell>
                         <TableCell className="text-xs">
                           <p className="font-medium">{formatTWD(totalCost)}</p>
-                          {Number(u.repair_cost) > 0 && <span className="text-[10px] text-orange-500">+Servis {formatTWD(u.repair_cost)}</span>}
+                          {Number(u.repair_cost) > 0 && <span className="text-[10px] text-orange-500">{ta("produk.repairCostPrefix", { amount: formatTWD(u.repair_cost) })}</span>}
                         </TableCell>
                         <TableCell className="font-medium text-sm">
                           {formatTWD(u.selling_price ?? u.product?.price ?? 0)}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={u.status === "available" ? "outline" : "secondary"}>{u.status}</Badge>
+                          <Badge variant={u.status === "available" ? "outline" : "secondary"}>{unitStatusLabel(u.status)}</Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
                             <Button
                               variant="outline"
                               size="sm"
-                              title="Kelola Foto Unit Ini"
+                              title={ta("produk.manageUnitPhotoTitle")}
                               onClick={() => { setImageTarget({ type: "unit", unit: u }); setSelectedFiles([]); }}
                             >
-                              <ImagePlus className="h-3.5 w-3.5 mr-1" /> Foto ({unitPhotoCount})
+                              <ImagePlus className="h-3.5 w-3.5 mr-1" /> {ta("produk.unitPhotoActionBtn", { count: unitPhotoCount })}
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
-                              title="Tambah Biaya Servis ke HPP"
+                              title={ta("produk.addRepairBtnTitle")}
                               onClick={() => {
                                 setRepairUnit(u);
                                 setRepairCost("");
@@ -735,23 +749,26 @@ export default function ProdukPage() {
                             >
                               <Wrench className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" onClick={() => openEditUnit(u)} title="Edit Unit IMEI"><Edit2 className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" onClick={() => openEditUnit(u)} title={ta("produk.editUnitBtnTitle")}><Edit2 className="h-4 w-4" /></Button>
                             {u.status !== "sold" && u.status !== "reserved" && (
                               <AlertDialog>
-                                <AlertDialogTrigger render={<Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" title="Hapus Unit IMEI" disabled={isLocked(`del-unit-${u.id}`)} />}>
+                                <AlertDialogTrigger render={<Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" title={ta("produk.deleteUnitBtnTitle")} disabled={isLocked(`del-unit-${u.id}`)} />}>
                                   {isLocked(`del-unit-${u.id}`) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
                                   <AlertDialogHeader>
-                                    <AlertDialogTitle>Hapus Unit IMEI?</AlertDialogTitle>
+                                    <AlertDialogTitle>{ta("produk.deleteUnitConfirmTitle")}</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                      Unit {u.product?.name} (IMEI: {u.imei_1 || u.serial_number || "-"}) beserta foto unitnya akan dihapus dan stok berkurang.
+                                      {ta("produk.deleteUnitConfirmDesc", {
+                                        name: u.product?.name || "Unit",
+                                        imei: u.imei_1 || u.serial_number || "-",
+                                      })}
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter>
-                                    <AlertDialogCancel disabled={isLocked(`del-unit-${u.id}`)}>Batal</AlertDialogCancel>
+                                    <AlertDialogCancel disabled={isLocked(`del-unit-${u.id}`)}>{ta("common.cancel")}</AlertDialogCancel>
                                     <AlertDialogAction className="bg-destructive text-destructive-foreground" disabled={isLocked(`del-unit-${u.id}`)} onClick={() => handleDeleteUnit(u.id)}>
-                                      Hapus Unit
+                                      {ta("produk.deleteUnitConfirmBtn")}
                                     </AlertDialogAction>
                                   </AlertDialogFooter>
                                 </AlertDialogContent>
@@ -769,7 +786,7 @@ export default function ProdukPage() {
           <TablePagination
             meta={unitsMeta}
             perPage={unitPerPage}
-            itemLabel="unit"
+            itemLabel={ta("produk.paginationUnitLabel")}
             isLoading={unitsLoading}
             onPageChange={setUnitPage}
             onPerPageChange={(next) => {
@@ -783,26 +800,26 @@ export default function ProdukPage() {
       {/* EDIT INFO KATALOG PRODUK */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Edit Info Katalog Produk</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{ta("produk.editCatalogModalTitle")}</DialogTitle></DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmitData)} className="space-y-4 pt-2">
               <div className="grid sm:grid-cols-2 gap-4">
                 <FormField control={form.control} name="name" render={({ field }) => (
-                  <FormItem><FormLabel>Nama Produk</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem><FormLabel>{ta("produk.productNameLabel")}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="category_id" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Kategori</FormLabel>
+                    <FormLabel>{ta("produk.categoryLabel")}</FormLabel>
                     <FormControl>
                       <SearchableSelect
                         value={field.value ? String(field.value) : ""}
-                        placeholder="Pilih kategori..."
-                        searchPlaceholder="Cari kategori..."
+                        placeholder={ta("produk.categoryPlaceholder")}
+                        searchPlaceholder={ta("produk.categorySearch")}
                         onValueChange={(v) => field.onChange(Number(v))}
                         options={categories.map((c) => ({
                           value: String(c.id),
                           label: c.name,
-                          badge: !c.is_active ? "Nonaktif" : undefined,
+                          badge: !c.is_active ? ta("common.inactive") : undefined,
                         }))}
                       />
                     </FormControl>
@@ -810,15 +827,15 @@ export default function ProdukPage() {
                 )} />
                 <FormField control={form.control} name="brand_id" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Brand</FormLabel>
+                    <FormLabel>{ta("produk.brandLabel")}</FormLabel>
                     <FormControl>
                       <SearchableSelect
                         value={field.value ? String(field.value) : "none"}
-                        placeholder="Tanpa Brand"
-                        searchPlaceholder="Cari brand..."
+                        placeholder={ta("produk.brandNone")}
+                        searchPlaceholder={ta("produk.brandSearch")}
                         onValueChange={(v) => { field.onChange(v === "none" ? null : Number(v)); form.setValue("device_series_id", null); }}
                         options={[
-                          { value: "none", label: "Tanpa Brand" },
+                          { value: "none", label: ta("produk.brandNone") },
                           ...brands.map((b) => ({ value: String(b.id), label: b.name })),
                         ]}
                       />
@@ -827,15 +844,15 @@ export default function ProdukPage() {
                 )} />
                 <FormField control={form.control} name="device_series_id" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Seri Device</FormLabel>
+                    <FormLabel>{ta("produk.seriesLabel")}</FormLabel>
                     <FormControl>
                       <SearchableSelect
                         value={field.value ? String(field.value) : "none"}
-                        placeholder="Tanpa Seri"
-                        searchPlaceholder="Cari seri device..."
+                        placeholder={ta("produk.seriesNone")}
+                        searchPlaceholder={ta("produk.seriesSearch")}
                         onValueChange={(v) => field.onChange(v === "none" ? null : Number(v))}
                         options={[
-                          { value: "none", label: "Tanpa Seri" },
+                          { value: "none", label: ta("produk.seriesNone") },
                           ...filteredSeries.map((s) => ({
                             value: String(s.id),
                             label: s.name,
@@ -849,16 +866,16 @@ export default function ProdukPage() {
               </div>
 
               <FormField control={form.control} name="description" render={({ field }) => (
-                <FormItem><FormLabel>Deskripsi</FormLabel><FormControl><Textarea rows={3} {...field} /></FormControl></FormItem>
+                <FormItem><FormLabel>{ta("produk.descriptionLabel")}</FormLabel><FormControl><Textarea rows={3} {...field} /></FormControl></FormItem>
               )} />
 
               <div className="grid sm:grid-cols-2 gap-4 items-end">
                 <FormField control={form.control} name="price" render={({ field }) => (
-                  <FormItem><FormLabel>Harga Patokan Katalog (NT$)</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                  <FormItem><FormLabel>{ta("produk.refPriceLabel")}</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                 )} />
                 <FormField control={form.control} name="is_serialized" render={({ field }) => (
                   <FormItem className="flex flex-col justify-end pb-2">
-                    <div className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="m-0">Perangkat Ber-IMEI</FormLabel></div>
+                    <div className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="m-0">{ta("produk.isSerializedLabel")}</FormLabel></div>
                   </FormItem>
                 )} />
               </div>
@@ -867,35 +884,42 @@ export default function ProdukPage() {
                 <div className="grid sm:grid-cols-4 gap-4 p-3 rounded-lg border bg-muted/30">
                   <FormField control={form.control} name="condition" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Kondisi</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent><SelectItem value="new">Baru</SelectItem><SelectItem value="used">Bekas</SelectItem></SelectContent>
-                      </Select>
+                      <FormLabel>{ta("produk.conditionLabel")}</FormLabel>
+                      <FormControl>
+                        <SearchableSelect
+                          value={field.value}
+                          searchable={false}
+                          onValueChange={field.onChange}
+                          options={[
+                            { value: "new", label: ta("common.newCond") },
+                            { value: "used", label: ta("common.usedCond") },
+                          ]}
+                        />
+                      </FormControl>
                     </FormItem>
                   )} />
                   <FormField control={form.control} name="cost_price" render={({ field }) => (
-                    <FormItem><FormLabel>HPP / Modal (NT$)</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                    <FormItem><FormLabel>{ta("produk.hppModalLabel")}</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                   )} />
                   <FormField control={form.control} name="stock_room330" render={({ field }) => (
-                    <FormItem><FormLabel>Stok Room 330</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                    <FormItem><FormLabel>{ta("produk.stock330Label")}</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                   )} />
                   <FormField control={form.control} name="stock_room281" render={({ field }) => (
-                    <FormItem><FormLabel>Stok Room 281</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                    <FormItem><FormLabel>{ta("produk.stock281Label")}</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                   )} />
                 </div>
               )}
 
               <div className="flex gap-8 py-2 border-y">
                 <FormField control={form.control} name="is_featured" render={({ field }) => (
-                  <FormItem className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="!mt-0">Unggulan</FormLabel></FormItem>
+                  <FormItem className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="!mt-0">{ta("produk.featuredLabel")}</FormLabel></FormItem>
                 )} />
                 <FormField control={form.control} name="is_active" render={({ field }) => (
-                  <FormItem className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="!mt-0">Aktif</FormLabel></FormItem>
+                  <FormItem className="flex items-center gap-2"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel className="!mt-0">{ta("produk.activeLabel")}</FormLabel></FormItem>
                 )} />
               </div>
 
-              <div className="flex justify-end"><Button type="submit" disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan Perubahan</Button></div>
+              <div className="flex justify-end"><Button type="submit" disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{ta("produk.saveChangesBtn")}</Button></div>
             </form>
           </Form>
         </DialogContent>
@@ -904,7 +928,7 @@ export default function ProdukPage() {
       {/* EDIT EXISTING UNIT IMEI */}
       <Dialog open={unitDialogOpen} onOpenChange={setUnitDialogOpen}>
         <DialogContent className="sm:max-w-[740px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Edit Unit IMEI</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{ta("produk.editUnitModalTitle")}</DialogTitle></DialogHeader>
           <div className="space-y-4 pt-2">
             <ImeiFieldLookup
               value={unitForm.imei_1}
@@ -914,10 +938,10 @@ export default function ProdukPage() {
             />
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">Produk Katalog</Label>
+                <Label className="text-xs">{ta("produk.catalogProductLabel")}</Label>
                 <SearchableSelect
                   value={unitProductId ? String(unitProductId) : ""}
-                  searchPlaceholder="Cari produk katalog..."
+                  searchPlaceholder={ta("produk.searchCatalogFilterPh")}
                   onValueChange={(v) => setUnitProductId(Number(v))}
                   options={allProducts.map((p) => ({
                     value: String(p.id),
@@ -927,22 +951,22 @@ export default function ProdukPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Cabang</Label>
+                <Label className="text-xs">{ta("produk.colBranch")}</Label>
                 <SearchableSelect
                   value={unitBranchInput}
                   searchable={false}
                   onValueChange={(v) => setUnitBranchInput(v as "room330" | "room281")}
                   options={[
-                    { value: "room330", label: "Room 330" },
-                    { value: "room281", label: "Room 281" },
+                    { value: "room330", label: ta("common.room330") },
+                    { value: "room281", label: ta("common.room281") },
                   ]}
                 />
               </div>
             </div>
             <UnitQuickChips unit={unitForm} onChange={setUnitForm} />
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setUnitDialogOpen(false)}>Batal</Button>
-              <Button onClick={saveEditedUnit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan Unit</Button>
+              <Button variant="outline" onClick={() => setUnitDialogOpen(false)}>{ta("common.cancel")}</Button>
+              <Button onClick={saveEditedUnit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{ta("produk.saveUnitBtn")}</Button>
             </div>
           </div>
         </DialogContent>
@@ -951,21 +975,21 @@ export default function ProdukPage() {
       {/* TAMBAH BIAYA SERVIS UNIT */}
       <Dialog open={repairDialogOpen} onOpenChange={setRepairDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Tambah Biaya Servis / Sparepart Unit</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{ta("produk.repairModalTitle")}</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2 text-sm">
-            <p className="text-muted-foreground text-xs">Unit: <strong>{repairUnit?.product?.name}</strong> (IMEI: {repairUnit?.imei_1})</p>
-            <div className="space-y-1"><Label>Tanggal</Label><Input type="date" value={repairDate} onChange={(e) => setRepairDate(e.target.value)} /></div>
-            <div className="space-y-1"><Label>Keterangan Servis</Label><Input value={repairDesc} onChange={(e) => setRepairDesc(e.target.value)} placeholder="cth: Ganti Baterai Ori" /></div>
-            <div className="space-y-1"><Label>Biaya (NT$)</Label><Input type="number" value={repairCost} onChange={(e) => setRepairCost(e.target.value)} /></div>
+            <p className="text-muted-foreground text-xs">{ta("produk.repairUnitSummary")} <strong>{repairUnit?.product?.name}</strong> (IMEI: {repairUnit?.imei_1})</p>
+            <div className="space-y-1"><Label>{ta("produk.repairDateLabel")}</Label><Input type="date" value={repairDate} onChange={(e) => setRepairDate(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("produk.repairDescLabel")}</Label><Input value={repairDesc} onChange={(e) => setRepairDesc(e.target.value)} placeholder={ta("produk.repairDescPh")} /></div>
+            <div className="space-y-1"><Label>{ta("produk.repairCostLabel")}</Label><Input type="number" value={repairCost} onChange={(e) => setRepairCost(e.target.value)} /></div>
             <div className="space-y-1">
-              <Label>Sumber Dana Pembayaran</Label>
+              <Label>{ta("produk.repairAccountLabel")}</Label>
               <SearchableSelect
                 value={repairAccountId}
-                searchPlaceholder="Cari akun..."
+                searchPlaceholder={ta("produk.repairAccountSearch")}
                 onValueChange={setRepairAccountId}
                 options={paymentAccounts.map((a) => ({
                   value: String(a.id),
-                  label: a.name,
+                  label: accountName(a),
                   badge: formatTWD(a.balance),
                 }))}
               />
@@ -973,7 +997,7 @@ export default function ProdukPage() {
             <div className="flex justify-end">
               <Button onClick={submitRepair} disabled={isSavingRepair || !repairCost || !repairDesc}>
                 {isSavingRepair && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Simpan Biaya ke HPP
+                {ta("produk.repairSaveBtn")}
               </Button>
             </div>
           </div>
@@ -986,8 +1010,8 @@ export default function ProdukPage() {
           <DialogHeader>
             <DialogTitle>
               {imageTarget?.type === "unit"
-                ? `Kelola Foto Unit - ${imageTarget.unit.product?.name || "Unit"}`
-                : `Kelola Foto Cover Katalog - ${imageTarget?.product?.name || ""}`}
+                ? ta("produk.imageModalUnitTitle", { name: imageTarget.unit.product?.name || "Unit" })
+                : ta("produk.imageModalCatalogTitle", { name: imageTarget?.product?.name || "" })}
             </DialogTitle>
           </DialogHeader>
           {(() => {
@@ -1001,22 +1025,22 @@ export default function ProdukPage() {
                 {imageTarget?.type === "unit" ? (
                   <div className="p-3 rounded-lg bg-muted/40 border text-xs flex flex-wrap gap-x-4 gap-y-1">
                     <span>IMEI 1: <strong className="font-mono">{imageTarget.unit.imei_1 || imageTarget.unit.serial_number || "-"}</strong></span>
-                    {imageTarget.unit.storage && <span>Storage: <strong>{imageTarget.unit.storage}</strong></span>}
-                    {imageTarget.unit.color && <span>Warna: <strong>{imageTarget.unit.color}</strong></span>}
-                    {imageTarget.unit.battery_health && <span>BH: <strong>{imageTarget.unit.battery_health}%</strong></span>}
-                    <span className="uppercase">Cabang: <strong>{imageTarget.unit.branch}</strong></span>
+                    {imageTarget.unit.storage && <span>{ta("produk.imageStorageLabel")} <strong>{imageTarget.unit.storage}</strong></span>}
+                    {imageTarget.unit.color && <span>{ta("produk.imageColorLabel")} <strong>{imageTarget.unit.color}</strong></span>}
+                    {imageTarget.unit.battery_health && <span>{ta("produk.imageBhLabel")} <strong>{imageTarget.unit.battery_health}%</strong></span>}
+                    <span className="uppercase">{ta("produk.imageBranchLabel")} <strong>{branchLabel(imageTarget.unit.branch)}</strong></span>
                   </div>
                 ) : (
                   <div className="p-3 rounded-lg bg-muted/40 border text-xs text-muted-foreground">
-                    Foto pertama (<strong>Utama</strong>) di sini akan dipakai sebagai cover utama produk di halaman <strong>/katalog</strong>. Jika dikosongkan, sistem otomatis mengambil foto dari unit pertama yang tersedia.
+                    {ta("produk.imageCoverHint")}
                   </div>
                 )}
 
                 {currentImgs.length === 0 ? (
                   <div className="py-8 border border-dashed rounded-xl text-center text-xs text-muted-foreground">
                     {imageTarget?.type === "unit"
-                      ? "Belum ada foto fisik unit. Upload hingga 5 foto untuk ditampilkan saat unit ini dipilih di halaman detail."
-                      : "Belum ada foto cover katalog. Upload hingga 5 foto untuk ditampilkan di etalase /katalog."}
+                      ? ta("produk.imageEmptyUnit")
+                      : ta("produk.imageEmptyCatalog")}
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
@@ -1025,7 +1049,7 @@ export default function ProdukPage() {
                         <Image src={img.url} alt="" fill unoptimized className="object-cover" />
                         {i === 0 && (
                           <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-semibold text-white">
-                            Utama
+                            {ta("produk.imagePrimaryBadge")}
                           </span>
                         )}
                         <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -1055,7 +1079,7 @@ export default function ProdukPage() {
                     />
                     <Button onClick={handleUploadImages} disabled={selectedFiles.length === 0 || isSaving} className="shrink-0">
                       {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Upload ({selectedFiles.length})
+                      {ta("produk.uploadBtnCount", { count: selectedFiles.length })}
                     </Button>
                   </div>
                 )}

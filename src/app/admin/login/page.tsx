@@ -1,6 +1,7 @@
 // @ts-nocheck
 "use client";
 
+import { useMemo } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,15 +22,22 @@ import { Loader2, ShoppingBag, ArrowLeft, ShieldCheck, Lock } from "lucide-react
 import Link from "next/link";
 import Image from "next/image";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
-
-const loginSchema = z.object({
-  email: z.string().email({ message: "Email tidak valid." }),
-  password: z.string().min(1, { message: "Password wajib diisi." }),
-});
+import { AdminLanguageSwitcher } from "@/components/admin/AdminLanguageSwitcher";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 
 export default function LoginPage() {
+  const { ta } = useAdminI18n();
   const { run, isLocked } = useActionLock();
   const isLoading = isLocked("login");
+
+  const loginSchema = useMemo(
+    () =>
+      z.object({
+        email: z.string().email({ message: ta("login.emailInvalid") }),
+        password: z.string().min(1, { message: ta("login.passwordRequired") }),
+      }),
+    [ta]
+  );
 
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -49,15 +57,15 @@ export default function LoginPage() {
           });
 
           setToken(response.token);
-          toast.success("Login berhasil", {
-            description: `Selamat datang, ${response.user.name}!`,
+          toast.success(ta("login.successTitle"), {
+            description: ta("login.successDesc", { name: response.user.name }),
           });
 
           // Navigate to dashboard while keeping submit locked
           window.location.href = "/admin/dashboard";
         } catch (error: any) {
-          toast.error("Gagal Login", {
-            description: error.message || "Email atau password salah.",
+          toast.error(ta("login.errorTitle"), {
+            description: error.message || ta("login.errorFallback"),
           });
           throw error;
         }
@@ -77,22 +85,25 @@ export default function LoginPage() {
             className="inline-flex items-center gap-2 text-xs font-medium text-[var(--body-text)] hover:text-[var(--red)] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Kembali ke Website</span>
+            <span>{ta("login.backToSite")}</span>
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <AdminLanguageSwitcher />
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="w-full max-w-md mx-auto my-12 space-y-8">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--red-soft)] text-[var(--red)] text-xs font-semibold uppercase tracking-wider">
               <ShieldCheck className="w-4 h-4" />
-              <span>Portal Terproteksi</span>
+              <span>{ta("login.badge")}</span>
             </div>
             <h1 className="font-heading text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-heading)]">
-              Login Admin
+              {ta("login.title")}
             </h1>
             <p className="text-sm text-[var(--body-text)] font-light leading-relaxed">
-              Masukkan kredensial akun administrator Anda untuk mengelola inventaris, banner, dan pengaturan Yuni Counter.
+              {ta("login.subtitle")}
             </p>
           </div>
 
@@ -105,11 +116,11 @@ export default function LoginPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]">
-                        Email
+                        {ta("login.emailLabel")}
                       </FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="Masukkan email admin"
+                          placeholder={ta("login.emailPlaceholder")}
                           type="email"
                           autoComplete="email"
                           className="bg-[var(--search-bg)] border-[var(--border)] h-11 text-sm focus:border-[var(--red)] focus:ring-[var(--red-soft)]"
@@ -127,7 +138,7 @@ export default function LoginPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]">
-                        Password
+                        {ta("login.passwordLabel")}
                       </FormLabel>
                       <FormControl>
                         <Input
@@ -151,12 +162,12 @@ export default function LoginPage() {
                   {isLoading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Memverifikasi...</span>
+                      <span>{ta("login.verifying")}</span>
                     </>
                   ) : (
                     <>
                       <Lock className="w-4 h-4" />
-                      <span>Masuk ke Dashboard</span>
+                      <span>{ta("login.submit")}</span>
                     </>
                   )}
                 </button>
@@ -166,7 +177,7 @@ export default function LoginPage() {
         </div>
 
         <div className="text-xs text-[var(--body-text)] font-light text-center lg:text-left">
-          &copy; {new Date().getFullYear()} Yuni Counter Management System.
+          {ta("login.footerCopy", { year: new Date().getFullYear() })}
         </div>
       </div>
 
@@ -199,18 +210,18 @@ export default function LoginPage() {
         </div>
 
         <div className="relative z-10 max-w-md my-auto space-y-4">
-          <span className="text-xs font-semibold uppercase tracking-[2px] text-[var(--red-light)]">Administrator Control</span>
+          <span className="text-xs font-semibold uppercase tracking-[2px] text-[var(--red-light)]">{ta("login.rightTag")}</span>
           <h2 className="font-heading text-3xl font-extrabold leading-tight text-white">
-            Kelola Stok, Harga & Promosi dengan Cepat.
+            {ta("login.rightTitle")}
           </h2>
           <p className="text-sm text-white/70 font-light leading-relaxed">
-            Sistem terintegrasi untuk mengelola dua cabang toko di First Square Lantai 3 (Room 281 & Room 330), sinkronisasi kurs NT$ ke Rupiah, serta pengaturan katalog publik secara realtime.
+            {ta("login.rightDesc")}
           </p>
         </div>
 
         <div className="relative z-10 pt-6 border-t border-white/10 flex items-center justify-between text-xs text-white/40 font-light">
-          <span>First Square Lt. 3 Room 281 & 330</span>
-          <span>Versi 2.0</span>
+          <span>{ta("login.rightLocation")}</span>
+          <span>{ta("login.rightVersion")}</span>
         </div>
       </div>
 

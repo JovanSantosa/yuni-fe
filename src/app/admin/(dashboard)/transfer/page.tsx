@@ -17,11 +17,10 @@ import { ArrowLeftRight, Loader2 } from "lucide-react";
 import { ImeiCameraScanner } from "@/components/admin/ImeiCameraScanner";
 import { useActionLock } from "@/hooks/useActionLock";
 import { formatTWD } from "@/components/shared/ProductCard";
-import { formatDateTimeID } from "@/lib/date";
-
-const formatBranchLabel = (branch: string) => (branch === "room281" ? "Room 281" : "Room 330");
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 
 export default function TransferPage() {
+  const { ta, fmtDateTime, branchLabel } = useAdminI18n();
   const [fromBranch, setFromBranch] = useState<"room330" | "room281">("room330");
   const [toBranch, setToBranch] = useState<"room330" | "room281">("room281");
   const [selectedUnitId, setSelectedUnitId] = useState("");
@@ -47,12 +46,12 @@ export default function TransferPage() {
   const handleScanTransfer = (imei: string) => {
     const found = units.find((u) => u.imei_1 === imei || u.imei_2 === imei || u.serial_number === imei);
     if (!found) {
-      toast.error(`Unit ${imei} tidak tersedia di ${formatBranchLabel(fromBranch)}`);
+      toast.error(ta("transfer.toastScanUnavailable", { imei, branch: branchLabel(fromBranch) }));
       return;
     }
     setMode("unit");
     setSelectedUnitId(String(found.id));
-    toast.success(`Unit dipilih: ${found.product?.name || "Unit"} (${found.imei_1 || found.serial_number})`);
+    toast.success(ta("transfer.toastScanSelected", { name: found.product?.name || "Unit", imei: found.imei_1 || found.serial_number || imei }));
   };
 
   const submitTransfer = async () => {
@@ -63,14 +62,14 @@ export default function TransferPage() {
           if (mode === "unit") {
             const unit = units.find((u) => u.id === Number(selectedUnitId));
             if (!unit) {
-              toast.error("Pilih unit IMEI yang akan ditransfer.");
+              toast.error(ta("transfer.toastSelectUnitErr"));
               return;
             }
             payload.product_id = unit.product_id;
             payload.product_unit_id = unit.id;
           } else {
             if (!selectedAccId) {
-              toast.error("Pilih aksesoris.");
+              toast.error(ta("transfer.toastSelectAccErr"));
               return;
             }
             payload.product_id = Number(selectedAccId);
@@ -83,12 +82,12 @@ export default function TransferPage() {
             body: JSON.stringify(payload),
           });
 
-          toast.success("Transfer stok antar cabang berhasil!");
+          toast.success(ta("transfer.toastTransferSuccess"));
           setSelectedUnitId("");
           setNotes("");
           await Promise.all([mutateUnits(), mutateProducts(), mutateTransfers()]);
         } catch (e: any) {
-          toast.error("Gagal transfer", { description: e.message });
+          toast.error(ta("transfer.toastTransferFailed"), { description: e.message });
         }
       },
       { key: "transfer" }
@@ -98,19 +97,19 @@ export default function TransferPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Transfer Stok Antar Cabang</h1>
-        <p className="text-muted-foreground mt-1">Pindahkan unit IMEI atau stok aksesoris antara Room 330 dan Room 281.</p>
+        <h1 className="text-3xl font-bold tracking-tight">{ta("transfer.title")}</h1>
+        <p className="text-muted-foreground mt-1">{ta("transfer.subtitle")}</p>
       </div>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Form Transfer Cabang</CardTitle>
-          <ImeiCameraScanner buttonLabel="Scan IMEI Transfer" onScan={handleScanTransfer} />
+          <CardTitle className="text-base">{ta("transfer.formTitle")}</CardTitle>
+          <ImeiCameraScanner buttonLabel={ta("transfer.scanBtn")} onScan={handleScanTransfer} />
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid sm:grid-cols-3 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs">Dari Cabang</Label>
+              <Label className="text-xs">{ta("transfer.fromBranchLabel")}</Label>
               <SearchableSelect
                 value={fromBranch}
                 searchable={false}
@@ -121,13 +120,13 @@ export default function TransferPage() {
                   setSelectedUnitId("");
                 }}
                 options={[
-                  { value: "room330", label: "Room 330" },
-                  { value: "room281", label: "Room 281" },
+                  { value: "room330", label: ta("common.room330") },
+                  { value: "room281", label: ta("common.room281") },
                 ]}
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Ke Cabang</Label>
+              <Label className="text-xs">{ta("transfer.toBranchLabel")}</Label>
               <SearchableSelect
                 value={toBranch}
                 searchable={false}
@@ -138,20 +137,20 @@ export default function TransferPage() {
                   setSelectedUnitId("");
                 }}
                 options={[
-                  { value: "room281", label: "Room 281" },
-                  { value: "room330", label: "Room 330" },
+                  { value: "room281", label: ta("common.room281") },
+                  { value: "room330", label: ta("common.room330") },
                 ]}
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Tipe Barang</Label>
+              <Label className="text-xs">{ta("transfer.itemTypeLabel")}</Label>
               <SearchableSelect
                 value={mode}
                 searchable={false}
                 onValueChange={(val) => setMode(val as "unit" | "acc")}
                 options={[
-                  { value: "unit", label: "Unit IMEI / Serial" },
-                  { value: "acc", label: "Aksesoris (Non-IMEI)" },
+                  { value: "unit", label: ta("transfer.typeUnit") },
+                  { value: "acc", label: ta("transfer.typeAccessory") },
                 ]}
               />
             </div>
@@ -160,19 +159,19 @@ export default function TransferPage() {
           {mode === "unit" ? (
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label className="text-xs">Pilih Produk &amp; Unit di {formatBranchLabel(fromBranch)} ({units.length})</Label>
+                <Label className="text-xs">{ta("transfer.selectUnitLabel", { branch: branchLabel(fromBranch), count: units.length })}</Label>
                 <SearchableSelect
                   value={selectedUnitId}
-                  placeholder="-- Cari & Pilih Produk / Unit IMEI --"
-                  searchPlaceholder="Ketik nama produk, warna, storage, atau IMEI..."
-                  emptyText={`Tidak ada unit siap transfer di ${formatBranchLabel(fromBranch)}.`}
+                  placeholder={ta("transfer.selectUnitPh")}
+                  searchPlaceholder={ta("transfer.selectUnitSearch")}
+                  emptyText={ta("transfer.emptyUnitsInBranch", { branch: branchLabel(fromBranch) })}
                   onValueChange={setSelectedUnitId}
                   options={units.map((u) => {
                     const prodTitle = [u.product?.brand?.name, u.product?.name].filter(Boolean).join(" ") || "Produk";
                     const specs = [
                       u.storage,
                       u.color,
-                      u.condition === "new" ? "Baru" : "Bekas",
+                      u.condition === "new" ? ta("common.newCond") : ta("common.usedCond"),
                       u.battery_health ? `BH ${u.battery_health}%` : null,
                     ].filter(Boolean).join(" • ");
                     const imeiLabel = u.imei_1 || u.serial_number || "-";
@@ -193,7 +192,7 @@ export default function TransferPage() {
                     {[selectedUnit.product?.brand?.name, selectedUnit.product?.name].filter(Boolean).join(" ") || "Produk"}
                   </span>
                   <Badge variant={selectedUnit.condition === "new" ? "default" : "secondary"} className="text-[10px]">
-                    {selectedUnit.condition === "new" ? "Baru" : "Bekas"}
+                    {selectedUnit.condition === "new" ? ta("common.newCond") : ta("common.usedCond")}
                   </Badge>
                   <span>{[selectedUnit.storage, selectedUnit.color, selectedUnit.battery_health ? `BH ${selectedUnit.battery_health}%` : null].filter(Boolean).join(" • ") || "-"}</span>
                   <span className="font-mono text-muted-foreground">IMEI 1: {selectedUnit.imei_1 || selectedUnit.serial_number || "-"}</span>
@@ -207,28 +206,28 @@ export default function TransferPage() {
           ) : (
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <Label className="text-xs">Pilih Aksesoris</Label>
+                <Label className="text-xs">{ta("transfer.selectAccessoryLabel")}</Label>
                 <SearchableSelect
                   value={selectedAccId}
-                  placeholder="-- Cari & Pilih Aksesoris --"
-                  searchPlaceholder="Ketik nama aksesoris..."
+                  placeholder={ta("transfer.selectAccessoryPh")}
+                  searchPlaceholder={ta("transfer.selectAccessorySearch")}
                   onValueChange={setSelectedAccId}
                   options={accessories.map((a) => ({
                     value: String(a.id),
                     label: a.name,
-                    badge: `Stok ${fromBranch === "room330" ? a.stock_room330 : a.stock_room281}`,
+                    badge: ta("transfer.stockBadge", { count: fromBranch === "room330" ? a.stock_room330 : a.stock_room281 }),
                   }))}
                 />
               </div>
-              <div className="space-y-1"><Label className="text-xs">Qty</Label><Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} /></div>
+              <div className="space-y-1"><Label className="text-xs">{ta("transfer.qtyLabel")}</Label><Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} /></div>
             </div>
           )}
 
           <div className="flex gap-3 items-end">
-            <div className="flex-1 space-y-1"><Label className="text-xs">Catatan</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Alasan pemindahan stok..." /></div>
+            <div className="flex-1 space-y-1"><Label className="text-xs">{ta("transfer.notesLabel")}</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={ta("transfer.notesPh")} /></div>
             <Button onClick={submitTransfer} disabled={isTransferring}>
               {isTransferring ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <ArrowLeftRight className="w-4 h-4 mr-1.5" />}
-              Proses Transfer
+              {ta("transfer.submitBtn")}
             </Button>
           </div>
         </CardContent>
@@ -238,21 +237,21 @@ export default function TransferPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Waktu</TableHead>
-              <TableHead>Produk / IMEI</TableHead>
-              <TableHead>Dari</TableHead>
-              <TableHead>Ke</TableHead>
-              <TableHead>Qty</TableHead>
-              <TableHead>Catatan</TableHead>
+              <TableHead>{ta("transfer.colTime")}</TableHead>
+              <TableHead>{ta("transfer.colProductImei")}</TableHead>
+              <TableHead>{ta("transfer.colFrom")}</TableHead>
+              <TableHead>{ta("transfer.colTo")}</TableHead>
+              <TableHead>{ta("transfer.colQty")}</TableHead>
+              <TableHead>{ta("transfer.colNotes")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {transfers.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground">Belum ada riwayat transfer cabang.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground">{ta("transfer.emptyHistory")}</TableCell></TableRow>
             ) : (
               transfers.map((tr) => (
                 <TableRow key={tr.id}>
-                  <TableCell className="text-xs">{formatDateTimeID(tr.transferred_at)}</TableCell>
+                  <TableCell className="text-xs">{fmtDateTime(tr.transferred_at)}</TableCell>
                   <TableCell className="text-xs">
                     <p className="font-medium">{tr.product?.name || "-"}</p>
                     {tr.product_unit && (
@@ -262,8 +261,8 @@ export default function TransferPage() {
                       </p>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs font-medium">{formatBranchLabel(tr.from_branch)}</TableCell>
-                  <TableCell className="text-xs font-semibold text-[var(--red)]">{formatBranchLabel(tr.to_branch)}</TableCell>
+                  <TableCell className="text-xs font-medium">{branchLabel(tr.from_branch)}</TableCell>
+                  <TableCell className="text-xs font-semibold text-[var(--red)]">{branchLabel(tr.to_branch)}</TableCell>
                   <TableCell className="text-xs">{tr.qty}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{tr.notes || "-"}</TableCell>
                 </TableRow>

@@ -1,13 +1,48 @@
 /**
- * Shared local calendar date and timestamp formatters for Indonesian admin & receipt UIs.
+ * Shared local calendar date and timestamp formatters for multi-language admin & receipt UIs.
  */
 
-const dateFormatter = new Intl.DateTimeFormat("id-ID", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
+const LOCALE_INTL_MAP: Record<string, string> = {
+  id: "id-ID",
+  "zh-TW": "zh-TW",
+  en: "en-GB",
+  vi: "vi-VN",
+  th: "th-TH",
+};
 
+const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const dateTimeFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function getDateFormatter(intlLocale: string): Intl.DateTimeFormat {
+  let fmt = dateFormatterCache.get(intlLocale);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(intlLocale, {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+    dateFormatterCache.set(intlLocale, fmt);
+  }
+  return fmt;
+}
+
+function getDateTimeFormatter(intlLocale: string): Intl.DateTimeFormat {
+  let fmt = dateTimeFormatterCache.get(intlLocale);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(intlLocale, {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    dateTimeFormatterCache.set(intlLocale, fmt);
+  }
+  return fmt;
+}
+
+const dateFormatter = getDateFormatter("id-ID");
 const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
   day: "2-digit",
   month: "short",
@@ -16,20 +51,8 @@ const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
   minute: "2-digit",
 });
 
-const dateFormatterEN = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
-
-const dateTimeFormatterEN = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
+const dateFormatterEN = getDateFormatter("en-GB");
+const dateTimeFormatterEN = getDateTimeFormatter("en-GB");
 
 function formatCalendarDateWith(formatter: Intl.DateTimeFormat, value?: string | null): string {
   if (!value) return "-";
@@ -80,6 +103,22 @@ export function formatDateEN(value?: string | null): string {
  */
 export function formatDateTimeEN(value?: string | null): string {
   return formatDateTimeWith(dateTimeFormatterEN, value);
+}
+
+/**
+ * Formats a calendar date string using the active UI locale ("id", "zh-TW", "en", "vi", "th").
+ */
+export function formatDateByLocale(value?: string | null, locale = "id"): string {
+  const intl = LOCALE_INTL_MAP[locale] ?? "id-ID";
+  return formatCalendarDateWith(getDateFormatter(intl), value);
+}
+
+/**
+ * Formats an ISO timestamp using the active UI locale ("id", "zh-TW", "en", "vi", "th").
+ */
+export function formatDateTimeByLocale(value?: string | null, locale = "id"): string {
+  const intl = LOCALE_INTL_MAP[locale] ?? "id-ID";
+  return formatDateTimeWith(getDateTimeFormatter(intl), value);
 }
 
 /**

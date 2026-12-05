@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchApi } from "@/lib/api";
 import { formatTWD } from "@/components/shared/ProductCard";
 import { formatDateID, formatDateTimeID, toLocalDateInput } from "@/lib/date";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import {
   type BalanceSheetData,
   type DocumentExportPayload,
@@ -52,6 +53,11 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 export default function LaporanPage() {
+  const { ta } = useAdminI18n();
+  const taRef = useRef(ta);
+  useEffect(() => {
+    taRef.current = ta;
+  }, [ta]);
   const now = useMemo(() => new Date(), []);
   const defaultAsOf = useMemo(() => toLocalDateInput(now), [now]);
   const defaultMonthStart = useMemo(
@@ -100,7 +106,7 @@ export default function LaporanPage() {
         setBalanceSheet(res?.data || null);
         setGeneratedAt(new Date().toISOString());
       } catch (err: unknown) {
-        toast.error(getErrorMessage(err, "Gagal memuat data Neraca Bisnis"));
+        toast.error(getErrorMessage(err, taRef.current("laporan.toastLoadBalanceErr")));
       } finally {
         setLoadingTab((prev) => ({ ...prev, balance_sheet: false }));
       }
@@ -121,7 +127,7 @@ export default function LaporanPage() {
         setProfitLoss(res?.data || null);
         setGeneratedAt(new Date().toISOString());
       } catch (err: unknown) {
-        toast.error(getErrorMessage(err, "Gagal memuat Laporan Laba Rugi"));
+        toast.error(getErrorMessage(err, taRef.current("laporan.toastLoadPnlErr")));
       } finally {
         setLoadingTab((prev) => ({ ...prev, profit_loss: false }));
       }
@@ -161,7 +167,7 @@ export default function LaporanPage() {
         });
         setGeneratedAt(new Date().toISOString());
       } catch (err: unknown) {
-        toast.error(getErrorMessage(err, "Gagal memuat Buku Jurnal Umum"));
+        toast.error(getErrorMessage(err, taRef.current("laporan.toastLoadJournalsErr")));
       } finally {
         setLoadingTab((prev) => ({ ...prev, journals: false }));
       }
@@ -355,15 +361,15 @@ export default function LaporanPage() {
 
   const handleDownloadPdf = () => {
     if (!canExport) {
-      toast.error("Data dokumen belum tersedia untuk diunduh");
+      toast.error(ta("laporan.toastExportUnavailable"));
       return;
     }
     setIsExporting("pdf");
     try {
       downloadFinancialReportPdf(buildExportPayload());
-      toast.success("Dokumen PDF berhasil diunduh");
+      toast.success(ta("laporan.toastPdfDownloaded"));
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Gagal membuat dokumen PDF"));
+      toast.error(getErrorMessage(err, ta("laporan.toastPdfFailed")));
     } finally {
       setIsExporting(null);
     }
@@ -371,15 +377,15 @@ export default function LaporanPage() {
 
   const handleDownloadDocx = async () => {
     if (!canExport) {
-      toast.error("Data dokumen belum tersedia untuk diunduh");
+      toast.error(ta("laporan.toastExportUnavailable"));
       return;
     }
     setIsExporting("docx");
     try {
       await downloadFinancialReportDocx(buildExportPayload());
-      toast.success("Dokumen Word (.docx) berhasil diunduh");
+      toast.success(ta("laporan.toastWordDownloaded"));
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Gagal membuat dokumen Word"));
+      toast.error(getErrorMessage(err, ta("laporan.toastWordFailed")));
     } finally {
       setIsExporting(null);
     }
@@ -391,10 +397,10 @@ export default function LaporanPage() {
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 print:hidden">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-            Dokumen Laporan Keuangan
+            {ta("laporan.title")}
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Pratinjau lembar dokumen A4 resmi siap unduh ke PDF, Microsoft Word (.docx), atau cetak langsung.
+            {ta("laporan.subtitle")}
           </p>
         </div>
 
@@ -409,7 +415,7 @@ export default function LaporanPage() {
             <RefreshCw
               className={`h-4 w-4 ${isCurrentTabLoading ? "animate-spin" : ""}`}
             />
-            Muat Ulang
+            {ta("laporan.refreshBtn")}
           </Button>
           <Button
             variant="outline"
@@ -419,7 +425,7 @@ export default function LaporanPage() {
             className="gap-1.5"
           >
             <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            {isExporting === "docx" ? "Menyiapkan Word..." : "Unduh Word (.docx)"}
+            {isExporting === "docx" ? ta("laporan.preparingWord") : ta("laporan.downloadWordBtn")}
           </Button>
           <Button
             size="sm"
@@ -428,7 +434,7 @@ export default function LaporanPage() {
             className="gap-1.5"
           >
             <FileDown className="h-4 w-4" />
-            {isExporting === "pdf" ? "Menyiapkan PDF..." : "Unduh PDF (.pdf)"}
+            {isExporting === "pdf" ? ta("laporan.preparingPdf") : ta("laporan.downloadPdfBtn")}
           </Button>
           <Button
             variant="secondary"
@@ -438,7 +444,7 @@ export default function LaporanPage() {
             className="gap-1.5"
           >
             <Printer className="h-4 w-4" />
-            Cetak
+            {ta("laporan.printBtn")}
           </Button>
         </div>
       </div>
@@ -452,15 +458,15 @@ export default function LaporanPage() {
           <TabsList className="h-auto p-1 flex-wrap justify-start gap-1">
             <TabsTrigger value="balance_sheet" className="gap-2 px-4 py-2">
               <Scale className="h-4 w-4" />
-              Neraca Bisnis
+              {ta("laporan.tabBalanceSheet")}
             </TabsTrigger>
             <TabsTrigger value="profit_loss" className="gap-2 px-4 py-2">
               <FileText className="h-4 w-4" />
-              Laporan Laba Rugi
+              {ta("laporan.tabProfitLoss")}
             </TabsTrigger>
             <TabsTrigger value="journals" className="gap-2 px-4 py-2">
               <BookOpen className="h-4 w-4" />
-              Buku Jurnal Umum
+              {ta("laporan.tabJournals")}
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -475,7 +481,7 @@ export default function LaporanPage() {
                     className="text-xs font-medium text-muted-foreground flex items-center gap-1.5"
                   >
                     <Calendar className="h-3.5 w-3.5" />
-                    Posisi Neraca Per Tanggal
+                    {ta("laporan.neracaDateLabel")}
                   </Label>
                   <Input
                     id="neraca-date"
@@ -490,12 +496,12 @@ export default function LaporanPage() {
                   onClick={() => fetchBalanceSheet(asOfDate)}
                   disabled={loadingTab.balance_sheet}
                 >
-                  Terapkan
+                  {ta("laporan.applyBtn")}
                 </Button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-muted-foreground mr-1">
-                  Pintasan:
+                  {ta("laporan.shortcutsLabel")}
                 </span>
                 <Button
                   variant="outline"
@@ -503,7 +509,7 @@ export default function LaporanPage() {
                   onClick={() => applyNeracaPreset("today")}
                   disabled={loadingTab.balance_sheet}
                 >
-                  Hari Ini
+                  {ta("laporan.todayBtn")}
                 </Button>
                 <Button
                   variant="outline"
@@ -511,7 +517,7 @@ export default function LaporanPage() {
                   onClick={() => applyNeracaPreset("prev_month_end")}
                   disabled={loadingTab.balance_sheet}
                 >
-                  Akhir Bulan Lalu
+                  {ta("laporan.prevMonthEndBtn")}
                 </Button>
               </div>
             </div>
@@ -525,7 +531,7 @@ export default function LaporanPage() {
                     htmlFor="pl-start"
                     className="text-xs font-medium text-muted-foreground"
                   >
-                    Dari Tanggal
+                    {ta("laporan.fromDateLabel")}
                   </Label>
                   <Input
                     id="pl-start"
@@ -540,7 +546,7 @@ export default function LaporanPage() {
                     htmlFor="pl-end"
                     className="text-xs font-medium text-muted-foreground"
                   >
-                    Sampai Tanggal
+                    {ta("laporan.toDateLabel")}
                   </Label>
                   <Input
                     id="pl-end"
@@ -555,12 +561,12 @@ export default function LaporanPage() {
                   onClick={() => fetchProfitLoss(startDate, endDate)}
                   disabled={loadingTab.profit_loss}
                 >
-                  Terapkan
+                  {ta("laporan.applyBtn")}
                 </Button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-muted-foreground mr-1">
-                  Periode Cepat:
+                  {ta("laporan.quickPeriodLabel")}
                 </span>
                 <Button
                   variant="outline"
@@ -568,7 +574,7 @@ export default function LaporanPage() {
                   onClick={() => applyProfitLossPreset("this_month")}
                   disabled={loadingTab.profit_loss}
                 >
-                  Bulan Ini
+                  {ta("laporan.thisMonthBtn")}
                 </Button>
                 <Button
                   variant="outline"
@@ -576,7 +582,7 @@ export default function LaporanPage() {
                   onClick={() => applyProfitLossPreset("prev_month")}
                   disabled={loadingTab.profit_loss}
                 >
-                  Bulan Lalu
+                  {ta("laporan.prevMonthBtn")}
                 </Button>
                 <Button
                   variant="outline"
@@ -584,7 +590,7 @@ export default function LaporanPage() {
                   onClick={() => applyProfitLossPreset("this_year")}
                   disabled={loadingTab.profit_loss}
                 >
-                  Tahun Berjalan
+                  {ta("laporan.thisYearBtn")}
                 </Button>
               </div>
             </div>
@@ -601,13 +607,13 @@ export default function LaporanPage() {
                     htmlFor="journal-search"
                     className="text-xs font-medium text-muted-foreground"
                   >
-                    Cari No. Jurnal / Akun / Keterangan
+                    {ta("laporan.journalSearchLabel")}
                   </Label>
                   <div className="relative">
                     <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="journal-search"
-                      placeholder="Misal: JE-2026, Penjualan, Kas..."
+                      placeholder={ta("laporan.journalSearchPh")}
                       value={journalSearch}
                       onChange={(e) => setJournalSearch(e.target.value)}
                       className="pl-9 bg-background"
@@ -619,7 +625,7 @@ export default function LaporanPage() {
                     htmlFor="journal-start"
                     className="text-xs font-medium text-muted-foreground"
                   >
-                    Dari
+                    {ta("laporan.fromShortLabel")}
                   </Label>
                   <Input
                     id="journal-start"
@@ -634,7 +640,7 @@ export default function LaporanPage() {
                     htmlFor="journal-end"
                     className="text-xs font-medium text-muted-foreground"
                   >
-                    Sampai
+                    {ta("laporan.toShortLabel")}
                   </Label>
                   <Input
                     id="journal-end"
@@ -651,7 +657,7 @@ export default function LaporanPage() {
                   size="sm"
                   disabled={loadingTab.journals}
                 >
-                  Filter
+                  {ta("laporan.filterBtn")}
                 </Button>
                 <Button
                   type="button"
@@ -660,7 +666,7 @@ export default function LaporanPage() {
                   onClick={handleResetJournalFilter}
                   disabled={loadingTab.journals}
                 >
-                  Reset
+                  {ta("laporan.resetBtn")}
                 </Button>
               </div>
             </form>
@@ -747,7 +753,7 @@ export default function LaporanPage() {
           {isCurrentTabLoading ? (
             <div className="py-20 text-center space-y-2 text-zinc-500 print:hidden">
               <RefreshCw className="h-6 w-6 animate-spin mx-auto" />
-              <p className="text-sm">Menyusun dokumen laporan keuangan...</p>
+              <p className="text-sm">{ta("laporan.loadingDoc")}</p>
             </div>
           ) : (
             <div className="space-y-5">
@@ -942,6 +948,7 @@ function BalanceSheetPaper({
   data: BalanceSheetData | null;
   onRetry: () => void;
 }) {
+  const { ta } = useAdminI18n();
   const groupedAssets = useMemo(
     () => groupAssetAccounts(data?.assets?.accounts || []),
     [data?.assets?.accounts]
@@ -951,10 +958,10 @@ function BalanceSheetPaper({
     return (
       <div className="py-12 text-center space-y-3 border border-dashed border-zinc-300 rounded">
         <p className="text-sm text-zinc-600">
-          Data Neraca belum tersedia atau gagal dimuat.
+          {ta("laporan.balanceEmptyError")}
         </p>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Coba Muat Lagi
+          {ta("laporan.retryBtn")}
         </Button>
       </div>
     );
@@ -1105,14 +1112,15 @@ function ProfitLossPaper({
   data: ProfitLossData | null;
   onRetry: () => void;
 }) {
+  const { ta } = useAdminI18n();
   if (!data) {
     return (
       <div className="py-12 text-center space-y-3 border border-dashed border-zinc-300 rounded">
         <p className="text-sm text-zinc-600">
-          Data Laba Rugi belum tersedia atau gagal dimuat.
+          {ta("laporan.pnlEmptyError")}
         </p>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Coba Muat Lagi
+          {ta("laporan.retryBtn")}
         </Button>
       </div>
     );
@@ -1245,10 +1253,11 @@ function JournalsPaper({
   totals: { debit: number; credit: number };
   onPageChange: (page: number) => void;
 }) {
+  const { ta } = useAdminI18n();
   if (journals.length === 0) {
     return (
       <div className="py-12 text-center text-sm text-zinc-600 border border-dashed border-zinc-300 rounded">
-        Tidak ada catatan entri jurnal yang sesuai dengan filter saat ini.
+        {ta("laporan.journalsEmpty")}
       </div>
     );
   }
@@ -1365,9 +1374,12 @@ function JournalsPaper({
       {/* Pagination Bar (Hidden on Print) */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1 text-xs text-zinc-600 print:hidden">
         <span>
-          Menampilkan <strong className="text-zinc-900">{journals.length}</strong> dari total{" "}
-          <strong className="text-zinc-900">{meta.total}</strong> entri jurnal (Halaman{" "}
-          {meta.current_page} dari {meta.last_page})
+          {ta("laporan.journalsPageInfo", {
+            count: journals.length,
+            total: meta.total,
+            current: meta.current_page,
+            last: meta.last_page,
+          })}
         </span>
         <div className="flex items-center gap-2">
           <Button
@@ -1378,7 +1390,7 @@ function JournalsPaper({
             className="gap-1 bg-white text-zinc-900 border-zinc-300 hover:bg-zinc-100"
           >
             <ChevronLeft className="h-4 w-4" />
-            Sebelumnya
+            {ta("laporan.prevBtn")}
           </Button>
           <Button
             variant="outline"
@@ -1387,7 +1399,7 @@ function JournalsPaper({
             disabled={meta.current_page >= meta.last_page}
             className="gap-1 bg-white text-zinc-900 border-zinc-300 hover:bg-zinc-100"
           >
-            Berikutnya
+            {ta("laporan.nextBtn")}
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>

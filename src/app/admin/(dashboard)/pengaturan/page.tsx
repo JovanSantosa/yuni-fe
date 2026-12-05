@@ -1,7 +1,7 @@
 // @ts-nocheck
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -10,6 +10,7 @@ import { swrFetcher, fetchApi } from "@/lib/api";
 import { toast } from "sonner";
 import { useActionLock } from "@/hooks/useActionLock";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import { Loader2, Save, MessageSquareQuote, HelpCircle, Plus, Trash2, Edit2, Upload, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,33 +36,36 @@ import {
 import Image from "next/image";
 import { GoogleSheetsSettingsTab } from "@/components/admin/GoogleSheetsSettingsTab";
 
-const settingsSchema = z.object({
-  site_title: z.string().optional(),
-  hero_image: z.string().optional(),
-  about_image: z.string().optional(),
-  cta_image: z.string().optional(),
-  address_room330: z.string().optional(),
-  address_room281: z.string().optional(),
-  phone_number: z.string().optional(),
-  whatsapp_number: z.string().min(1, "Nomor WhatsApp wajib diisi"),
-  whatsapp_default_message: z.string().optional(),
-  tiktok_account_1: z.string().optional(),
-  tiktok_account_2: z.string().optional(),
-  operating_hours: z.string().optional(),
-  map_url: z.string().optional(),
-  stat_customers: z.string().optional(),
-  stat_years: z.string().optional(),
-  stat_branches: z.string().optional(),
-  low_stock_threshold: z.coerce.number().min(1),
-  idr_exchange_rate: z.coerce.number().min(0),
-  default_warranty_days: z.coerce.number().min(0).default(30),
-  imei_api_provider: z.string().optional(),
-  imei_api_key: z.string().optional(),
-});
-
-type SettingsFormValues = z.infer<typeof settingsSchema>;
-
 export default function PengaturanPage() {
+  const { ta } = useAdminI18n();
+  const settingsSchema = useMemo(
+    () =>
+      z.object({
+        site_title: z.string().optional(),
+        hero_image: z.string().optional(),
+        about_image: z.string().optional(),
+        cta_image: z.string().optional(),
+        address_room330: z.string().optional(),
+        address_room281: z.string().optional(),
+        phone_number: z.string().optional(),
+        whatsapp_number: z.string().min(1, ta("pengaturan.waRequiredErr")),
+        whatsapp_default_message: z.string().optional(),
+        tiktok_account_1: z.string().optional(),
+        tiktok_account_2: z.string().optional(),
+        operating_hours: z.string().optional(),
+        map_url: z.string().optional(),
+        stat_customers: z.string().optional(),
+        stat_years: z.string().optional(),
+        stat_branches: z.string().optional(),
+        low_stock_threshold: z.coerce.number().min(1),
+        idr_exchange_rate: z.coerce.number().min(0),
+        default_warranty_days: z.coerce.number().min(0).default(30),
+        imei_api_provider: z.string().optional(),
+        imei_api_key: z.string().optional(),
+      }),
+    [ta]
+  );
+  type SettingsFormValues = z.infer<typeof settingsSchema>;
   const { run, isLocked } = useActionLock();
   const isSaving = isLocked("save-settings");
   const isSavingTesti = isLocked("save-testi");
@@ -200,10 +204,10 @@ export default function PengaturanPage() {
             requireAuth: true,
             body: JSON.stringify(payload),
           });
-          toast.success("Pengaturan berhasil disimpan.");
+          toast.success(ta("pengaturan.toastSettingsSaved"));
           await mutateSettings();
         } catch (error: any) {
-          toast.error("Gagal menyimpan", { description: error.message });
+          toast.error(ta("pengaturan.toastSaveFailed"), { description: error.message });
         }
       },
       { key: "save-settings" }
@@ -225,11 +229,11 @@ export default function PengaturanPage() {
             body: formData,
           });
 
-          toast.success("Gambar berhasil diupload");
+          toast.success(ta("pengaturan.toastImageUploaded"));
           form.setValue(key, res.url);
           await mutateSettings();
         } catch (err: any) {
-          toast.error("Gagal upload gambar", { description: err.message });
+          toast.error(ta("pengaturan.toastImageFailed"), { description: err.message });
         }
       },
       { key: `upload-${key}` }
@@ -274,19 +278,19 @@ export default function PengaturanPage() {
               requireAuth: true,
               body: JSON.stringify(testForm),
             });
-            toast.success("Testimoni diperbarui");
+            toast.success(ta("pengaturan.toastTestiUpdated"));
           } else {
             await fetchApi("/admin/testimonials", {
               method: "POST",
               requireAuth: true,
               body: JSON.stringify(testForm),
             });
-            toast.success("Testimoni ditambahkan");
+            toast.success(ta("pengaturan.toastTestiCreated"));
           }
           setTestModalOpen(false);
           await mutateTestimonials();
         } catch (err: any) {
-          toast.error("Gagal menyimpan testimoni", { description: err.message });
+          toast.error(ta("pengaturan.toastTestiFailed"), { description: err.message });
         }
       },
       { key: "save-testi" }
@@ -294,7 +298,7 @@ export default function PengaturanPage() {
   };
 
   const handleDeleteTestimonial = async (id: number) => {
-    if (!confirm("Hapus testimoni ini?")) return;
+    if (!confirm(ta("pengaturan.confirmDeleteTesti"))) return;
     await run(
       async () => {
         try {
@@ -302,10 +306,10 @@ export default function PengaturanPage() {
             method: "DELETE",
             requireAuth: true,
           });
-          toast.success("Testimoni dihapus");
+          toast.success(ta("pengaturan.toastTestiDeleted"));
           await mutateTestimonials();
         } catch (err: any) {
-          toast.error("Gagal menghapus", { description: err.message });
+          toast.error(ta("pengaturan.toastDeleteFailed"), { description: err.message });
         }
       },
       { key: `del-testi-${id}` }
@@ -378,7 +382,7 @@ export default function PengaturanPage() {
   const handleSaveFaq = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!faqForm.question.id) {
-      toast.error("Pertanyaan Bahasa Indonesia wajib diisi sebagai default.");
+      toast.error(ta("pengaturan.toastFaqIdRequired"));
       return;
     }
     await run(
@@ -390,19 +394,19 @@ export default function PengaturanPage() {
               requireAuth: true,
               body: JSON.stringify(faqForm),
             });
-            toast.success("FAQ diperbarui");
+            toast.success(ta("pengaturan.toastFaqUpdated"));
           } else {
             await fetchApi("/admin/faqs", {
               method: "POST",
               requireAuth: true,
               body: JSON.stringify(faqForm),
             });
-            toast.success("FAQ ditambahkan");
+            toast.success(ta("pengaturan.toastFaqCreated"));
           }
           setFaqModalOpen(false);
           await mutateFaqs();
         } catch (err: any) {
-          toast.error("Gagal menyimpan FAQ", { description: err.message });
+          toast.error(ta("pengaturan.toastFaqFailed"), { description: err.message });
         }
       },
       { key: "save-faq" }
@@ -410,7 +414,7 @@ export default function PengaturanPage() {
   };
 
   const handleDeleteFaq = async (id: number) => {
-    if (!confirm("Hapus FAQ ini?")) return;
+    if (!confirm(ta("pengaturan.confirmDeleteFaq"))) return;
     await run(
       async () => {
         try {
@@ -418,10 +422,10 @@ export default function PengaturanPage() {
             method: "DELETE",
             requireAuth: true,
           });
-          toast.success("FAQ dihapus");
+          toast.success(ta("pengaturan.toastFaqDeleted"));
           await mutateFaqs();
         } catch (err: any) {
-          toast.error("Gagal menghapus", { description: err.message });
+          toast.error(ta("pengaturan.toastDeleteFailed"), { description: err.message });
         }
       },
       { key: `del-faq-${id}` }
@@ -444,20 +448,20 @@ export default function PengaturanPage() {
     <div className="space-y-8 pb-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Pengaturan & Konten</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{ta("pengaturan.title")}</h1>
           <p className="text-muted-foreground mt-1">
-            Kelola informasi toko, gambar beranda, teks multi-bahasa, testimoni pelanggan, dan FAQ.
+            {ta("pengaturan.subtitle")}
           </p>
         </div>
       </div>
 
       <Tabs defaultValue="toko" className="w-full">
         <TabsList className="grid grid-cols-2 sm:grid-cols-5 w-full max-w-3xl mb-6 h-auto">
-          <TabsTrigger value="toko">Toko &amp; Kontak</TabsTrigger>
-          <TabsTrigger value="konten">Teks &amp; Gambar</TabsTrigger>
-          <TabsTrigger value="testimoni">Testimoni ({testimonials.length})</TabsTrigger>
-          <TabsTrigger value="faq">FAQ ({faqs.length})</TabsTrigger>
-          <TabsTrigger value="sheets">Google Sheets</TabsTrigger>
+          <TabsTrigger value="toko">{ta("pengaturan.tabStore")}</TabsTrigger>
+          <TabsTrigger value="konten">{ta("pengaturan.tabContent")}</TabsTrigger>
+          <TabsTrigger value="testimoni">{ta("pengaturan.tabTestimonials", { count: testimonials.length })}</TabsTrigger>
+          <TabsTrigger value="faq">{ta("pengaturan.tabFaq", { count: faqs.length })}</TabsTrigger>
+          <TabsTrigger value="sheets">{ta("pengaturan.tabSheets")}</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: TOKO & KONTAK */}
@@ -467,8 +471,8 @@ export default function PengaturanPage() {
               
               <Card>
                 <CardHeader>
-                  <CardTitle>Kontak & Alamat Cabang</CardTitle>
-                  <CardDescription>Nomor telepon, WhatsApp, akun TikTok, dan alamat dua cabang di First Square.</CardDescription>
+                  <CardTitle>{ta("pengaturan.contactsCardTitle")}</CardTitle>
+                  <CardDescription>{ta("pengaturan.contactsCardDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5">
                   <FormField
@@ -476,11 +480,11 @@ export default function PengaturanPage() {
                     name="site_title"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Nama Toko (Site Title)</FormLabel>
+                        <FormLabel>{ta("pengaturan.siteTitleLabel")}</FormLabel>
                         <FormControl>
                           <Input placeholder="Yuni Counter" {...field} />
                         </FormControl>
-                        <FormDescription>Ditampilkan di Navbar, Footer, dan branding toko.</FormDescription>
+                        <FormDescription>{ta("pengaturan.siteTitleDesc")}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -491,7 +495,7 @@ export default function PengaturanPage() {
                       name="phone_number"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Nomor Telepon Toko</FormLabel>
+                          <FormLabel>{ta("pengaturan.phoneLabel")}</FormLabel>
                           <FormControl>
                             <Input placeholder="0987-872-888" {...field} />
                           </FormControl>
@@ -504,11 +508,11 @@ export default function PengaturanPage() {
                       name="whatsapp_number"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Nomor WhatsApp</FormLabel>
+                          <FormLabel>{ta("pengaturan.waLabel")}</FormLabel>
                           <FormControl>
                             <Input placeholder="886987872888" {...field} />
                           </FormControl>
-                          <FormDescription>Gunakan format kode negara (contoh: 886987872888).</FormDescription>
+                          <FormDescription>{ta("pengaturan.waDesc")}</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -520,12 +524,12 @@ export default function PengaturanPage() {
                     name="whatsapp_default_message"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Default Pesan WhatsApp Pembelian Produk</FormLabel>
+                        <FormLabel>{ta("pengaturan.waDefaultMsgLabel")}</FormLabel>
                         <FormControl>
                           <Input placeholder="Halo Yuni Counter, saya tertarik dengan {product_name}" {...field} />
                         </FormControl>
                         <FormDescription>
-                          Template pesan ketika pelanggan menekan tombol Beli/Tanya Produk di katalog. Gunakan token <code>{'{product_name}'}</code> untuk nama barang otomatis.
+                          {ta("pengaturan.waDefaultMsgDescPrefix")} <code>{'{product_name}'}</code> {ta("pengaturan.waDefaultMsgDescSuffix")}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -538,7 +542,7 @@ export default function PengaturanPage() {
                       name="tiktok_account_1"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Link TikTok Cabang Room 330</FormLabel>
+                          <FormLabel>{ta("pengaturan.tiktok330Label")}</FormLabel>
                           <FormControl>
                             <Input placeholder="https://www.tiktok.com/@..." {...field} />
                           </FormControl>
@@ -551,7 +555,7 @@ export default function PengaturanPage() {
                       name="tiktok_account_2"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Link TikTok Utama / Room 281</FormLabel>
+                          <FormLabel>{ta("pengaturan.tiktok281Label")}</FormLabel>
                           <FormControl>
                             <Input placeholder="https://www.tiktok.com/@..." {...field} />
                           </FormControl>
@@ -567,7 +571,7 @@ export default function PengaturanPage() {
                       name="address_room281"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Alamat Cabang Utama (Room 281)</FormLabel>
+                          <FormLabel>{ta("pengaturan.addr281Label")}</FormLabel>
                           <FormControl>
                             <Textarea rows={2} {...field} />
                           </FormControl>
@@ -580,7 +584,7 @@ export default function PengaturanPage() {
                       name="address_room330"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Alamat Cabang Baru (Room 330)</FormLabel>
+                          <FormLabel>{ta("pengaturan.addr330Label")}</FormLabel>
                           <FormControl>
                             <Textarea rows={2} {...field} />
                           </FormControl>
@@ -596,7 +600,7 @@ export default function PengaturanPage() {
                       name="operating_hours"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Jam Operasional</FormLabel>
+                          <FormLabel>{ta("pengaturan.hoursLabel")}</FormLabel>
                           <FormControl>
                             <Input placeholder="Senin - Minggu: 10:00 - 21:00" {...field} />
                           </FormControl>
@@ -609,7 +613,7 @@ export default function PengaturanPage() {
                       name="map_url"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Link Google Maps</FormLabel>
+                          <FormLabel>{ta("pengaturan.mapUrlLabel")}</FormLabel>
                           <FormControl>
                             <Input placeholder="https://share.google/..." {...field} />
                           </FormControl>
@@ -623,8 +627,8 @@ export default function PengaturanPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Sistem & Kurs Mata Uang</CardTitle>
-                  <CardDescription>Pengaturan nilai tukar TWD ke IDR dan batas stok menipis.</CardDescription>
+                  <CardTitle>{ta("pengaturan.systemCardTitle")}</CardTitle>
+                  <CardDescription>{ta("pengaturan.systemCardDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-5 sm:grid-cols-2">
                   <FormField
@@ -632,11 +636,11 @@ export default function PengaturanPage() {
                     name="idr_exchange_rate"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Kurs 1 NT$ ke Rupiah (IDR)</FormLabel>
+                        <FormLabel>{ta("pengaturan.exchangeRateLabel")}</FormLabel>
                         <FormControl>
                           <Input type="number" {...field} />
                         </FormControl>
-                        <FormDescription>Nilai estimasi yang muncul di katalog (contoh: 500 = Rp 500).</FormDescription>
+                        <FormDescription>{ta("pengaturan.exchangeRateDesc")}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -646,11 +650,11 @@ export default function PengaturanPage() {
                     name="low_stock_threshold"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Batas Peringatan Stok Menipis</FormLabel>
+                        <FormLabel>{ta("pengaturan.lowStockLabel")}</FormLabel>
                         <FormControl>
                           <Input type="number" {...field} />
                         </FormControl>
-                        <FormDescription>Jika sisa unit di bawah angka ini, badge &apos;Stok Menipis&apos; akan tampil.</FormDescription>
+                        <FormDescription>{ta("pengaturan.lowStockDesc")}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -660,19 +664,19 @@ export default function PengaturanPage() {
                     name="default_warranty_days"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Default Garansi Toko (Hari)</FormLabel>
+                        <FormLabel>{ta("pengaturan.defaultWarrantyLabel")}</FormLabel>
                         <FormControl>
                           <Input type="number" {...field} />
                         </FormControl>
-                        <FormDescription>Masa garansi standar yang otomatis tercantum saat checkout POS.</FormDescription>
+                        <FormDescription>{ta("pengaturan.defaultWarrantyDesc")}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                   <div className="space-y-4 sm:col-span-2 pt-3 border-t">
                     <div>
-                      <h4 className="text-sm font-semibold">Integrasi Opsional External IMEI API (Hybrid Lookup)</h4>
-                      <p className="text-xs text-muted-foreground">Database TAC lokal gratis sudah aktif otomatis. Isi bagian ini hanya jika ingin menarik Storage/Warna/FMI iCloud otomatis dari layanan berbayar.</p>
+                      <h4 className="text-sm font-semibold">{ta("pengaturan.imeiApiTitle")}</h4>
+                      <p className="text-xs text-muted-foreground">{ta("pengaturan.imeiApiDesc")}</p>
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <FormField
@@ -680,14 +684,14 @@ export default function PengaturanPage() {
                         name="imei_api_provider"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Provider External API</FormLabel>
+                            <FormLabel>{ta("pengaturan.imeiProviderLabel")}</FormLabel>
                             <FormControl>
                               <SearchableSelect
                                 value={field.value || "none"}
                                 searchable={false}
                                 onValueChange={field.onChange}
                                 options={[
-                                  { value: "none", label: "Tidak Aktif (Gunakan TAC Lokal Gratis)" },
+                                  { value: "none", label: ta("pengaturan.imeiProviderNone") },
                                   { value: "imeicheck", label: "IMEICheck.com API" },
                                   { value: "sickw", label: "SickW API" },
                                 ]}
@@ -701,9 +705,9 @@ export default function PengaturanPage() {
                         name="imei_api_key"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>API Key External (Opsional)</FormLabel>
+                            <FormLabel>{ta("pengaturan.imeiApiKeyLabel")}</FormLabel>
                             <FormControl>
-                              <Input type="password" placeholder="Masukkan API key..." {...field} />
+                              <Input type="password" placeholder={ta("pengaturan.imeiApiKeyPh")} {...field} />
                             </FormControl>
                           </FormItem>
                         )}
@@ -716,7 +720,7 @@ export default function PengaturanPage() {
               <div className="flex justify-end">
                 <Button type="submit" disabled={isSaving} className="btn-gradient-cta !text-sm">
                   {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                  Simpan Pengaturan Toko
+                  {ta("pengaturan.saveStoreBtn")}
                 </Button>
               </div>
 
@@ -732,28 +736,28 @@ export default function PengaturanPage() {
               {/* Image Upload Cards */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Pengaturan Gambar Beranda</CardTitle>
-                  <CardDescription>Upload foto asli toko, showcase HP, dan background banner langsung ke server.</CardDescription>
+                  <CardTitle>{ta("pengaturan.imagesCardTitle")}</CardTitle>
+                  <CardDescription>{ta("pengaturan.imagesCardDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-6 md:grid-cols-3">
                   
                   {/* Hero Image */}
                   <div className="p-4 border rounded-xl bg-card space-y-3 flex flex-col justify-between">
                     <div>
-                      <h4 className="text-sm font-semibold mb-1">Gambar Hero Showcase</h4>
-                      <p className="text-xs text-muted-foreground mb-3 font-light">Foto display smartphone di samping judul utama.</p>
+                      <h4 className="text-sm font-semibold mb-1">{ta("pengaturan.heroImgTitle")}</h4>
+                      <p className="text-xs text-muted-foreground mb-3 font-light">{ta("pengaturan.heroImgDesc")}</p>
                       <div className="relative aspect-[4/3] rounded-lg overflow-hidden border bg-muted/20 mb-3">
                         {form.watch("hero_image") ? (
                           <Image src={form.watch("hero_image")!} alt="Hero Preview" fill className="object-cover" unoptimized />
                         ) : (
-                          <div className="flex items-center justify-center h-full text-muted-foreground text-xs">Belum ada gambar</div>
+                          <div className="flex items-center justify-center h-full text-muted-foreground text-xs">{ta("pengaturan.noImageYet")}</div>
                         )}
                       </div>
                     </div>
                     <div>
                       <label className={`btn-secondary w-full !py-2 !text-xs flex items-center justify-center gap-1.5 ${uploadingKey === "hero_image" ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                         {uploadingKey === "hero_image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                        <span>Ganti Gambar Hero</span>
+                        <span>{ta("pengaturan.heroImgBtn")}</span>
                         <input 
                           type="file" 
                           accept="image/*" 
@@ -771,20 +775,20 @@ export default function PengaturanPage() {
                   {/* About Image */}
                   <div className="p-4 border rounded-xl bg-card space-y-3 flex flex-col justify-between">
                     <div>
-                      <h4 className="text-sm font-semibold mb-1">Gambar Tentang Kami</h4>
-                      <p className="text-xs text-muted-foreground mb-3 font-light">Foto suasana toko / konter di bagian Tentang Kami.</p>
+                      <h4 className="text-sm font-semibold mb-1">{ta("pengaturan.aboutImgTitle")}</h4>
+                      <p className="text-xs text-muted-foreground mb-3 font-light">{ta("pengaturan.aboutImgDesc")}</p>
                       <div className="relative aspect-[4/3] rounded-lg overflow-hidden border bg-muted/20 mb-3">
                         {form.watch("about_image") ? (
                           <Image src={form.watch("about_image")!} alt="About Preview" fill className="object-cover" unoptimized />
                         ) : (
-                          <div className="flex items-center justify-center h-full text-muted-foreground text-xs">Belum ada gambar</div>
+                          <div className="flex items-center justify-center h-full text-muted-foreground text-xs">{ta("pengaturan.noImageYet")}</div>
                         )}
                       </div>
                     </div>
                     <div>
                       <label className={`btn-secondary w-full !py-2 !text-xs flex items-center justify-center gap-1.5 ${uploadingKey === "about_image" ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                         {uploadingKey === "about_image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                        <span>Ganti Gambar Tentang</span>
+                        <span>{ta("pengaturan.aboutImgBtn")}</span>
                         <input 
                           type="file" 
                           accept="image/*" 
@@ -802,20 +806,20 @@ export default function PengaturanPage() {
                   {/* CTA Image */}
                   <div className="p-4 border rounded-xl bg-card space-y-3 flex flex-col justify-between">
                     <div>
-                      <h4 className="text-sm font-semibold mb-1">Background Banner CTA</h4>
-                      <p className="text-xs text-muted-foreground mb-3 font-light">Foto latar belakang gelap di box ajakan WhatsApp.</p>
+                      <h4 className="text-sm font-semibold mb-1">{ta("pengaturan.ctaImgTitle")}</h4>
+                      <p className="text-xs text-muted-foreground mb-3 font-light">{ta("pengaturan.ctaImgDesc")}</p>
                       <div className="relative aspect-[4/3] rounded-lg overflow-hidden border bg-muted/20 mb-3">
                         {form.watch("cta_image") ? (
                           <Image src={form.watch("cta_image")!} alt="CTA Preview" fill className="object-cover" unoptimized />
                         ) : (
-                          <div className="flex items-center justify-center h-full text-muted-foreground text-xs">Belum ada gambar</div>
+                          <div className="flex items-center justify-center h-full text-muted-foreground text-xs">{ta("pengaturan.noImageYet")}</div>
                         )}
                       </div>
                     </div>
                     <div>
                       <label className={`btn-secondary w-full !py-2 !text-xs flex items-center justify-center gap-1.5 ${uploadingKey === "cta_image" ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                         {uploadingKey === "cta_image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                        <span>Ganti Background CTA</span>
+                        <span>{ta("pengaturan.ctaImgBtn")}</span>
                         <input 
                           type="file" 
                           accept="image/*" 
@@ -839,10 +843,10 @@ export default function PengaturanPage() {
                   <div>
                     <CardTitle className="flex items-center gap-2">
                       <Globe className="w-5 h-5 text-[var(--red)]" />
-                      Teks Beranda Multi-Bahasa
+                      {ta("pengaturan.multilangTitle")}
                     </CardTitle>
                     <CardDescription>
-                      Pilih tab bahasa di sebelah kanan untuk menyesuaikan teks dalam Bahasa Indonesia, Mandarin (Taiwan), atau Inggris.
+                      {ta("pengaturan.multilangDesc")}
                     </CardDescription>
                   </div>
 
@@ -902,11 +906,11 @@ export default function PengaturanPage() {
                     name="site_title"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Nama Toko (Site Title)</FormLabel>
+                        <FormLabel>{ta("pengaturan.siteTitleLabel")}</FormLabel>
                         <FormControl>
                           <Input placeholder="Yuni Counter" {...field} />
                         </FormControl>
-                        <FormDescription>Ditampilkan di Navbar, Footer, dan branding toko.</FormDescription>
+                        <FormDescription>{ta("pengaturan.siteTitleDesc")}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -914,7 +918,7 @@ export default function PengaturanPage() {
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]">
-                        Judul Utama Hero ({contentLang.toUpperCase()})
+                        {ta("pengaturan.heroTitleField", { lang: contentLang.toUpperCase() })}
                       </label>
                       <Input
                         value={transValues.hero_title[contentLang] || ""}
@@ -937,13 +941,13 @@ export default function PengaturanPage() {
                         }
                       />
                       <p className="text-[11px] text-muted-foreground font-light">
-                        {contentLang === "zh-TW" ? "文字中的「台中」將會自動套用漸層紅效果。" : "Kata 'Taichung' akan otomatis dihias gradasi merah elegan."}
+                        {contentLang === "zh-TW" ? ta("pengaturan.heroTitleHintZh") : ta("pengaturan.heroTitleHintOther")}
                       </p>
                     </div>
 
                     <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]">
-                        Sub-judul Penjelas Hero ({contentLang.toUpperCase()})
+                        {ta("pengaturan.heroSubtitleField", { lang: contentLang.toUpperCase() })}
                       </label>
                       <Input
                         value={transValues.hero_subtitle[contentLang] || ""}
@@ -953,14 +957,14 @@ export default function PengaturanPage() {
                             hero_subtitle: { ...transValues.hero_subtitle, [contentLang]: e.target.value },
                           })
                         }
-                        placeholder="Deskripsi singkat layanan..."
+                        placeholder={ta("pengaturan.heroSubtitlePh")}
                       />
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]">
-                      Teks Tentang Kami ({contentLang.toUpperCase()})
+                      {ta("pengaturan.aboutTextField", { lang: contentLang.toUpperCase() })}
                     </label>
                     <Textarea
                       rows={5}
@@ -971,14 +975,14 @@ export default function PengaturanPage() {
                           about_text: { ...transValues.about_text, [contentLang]: e.target.value },
                         })
                       }
-                      placeholder="Cerita dan sejarah Yuni Counter..."
+                      placeholder={ta("pengaturan.aboutTextPh")}
                     />
-                    <p className="text-[11px] text-muted-foreground font-light">Gunakan enter dua kali untuk memisahkan paragraf.</p>
+                    <p className="text-[11px] text-muted-foreground font-light">{ta("pengaturan.aboutTextHint")}</p>
                   </div>
 
                   <div className="space-y-2">
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]">
-                      Pesan WhatsApp Default Tanya-Tanya / Hero ({contentLang.toUpperCase()})
+                      {ta("pengaturan.waHeroMsgField", { lang: contentLang.toUpperCase() })}
                     </label>
                     <Input
                       value={transValues.whatsapp_hero_message[contentLang] || ""}
@@ -1001,7 +1005,7 @@ export default function PengaturanPage() {
                       }
                     />
                     <p className="text-[11px] text-muted-foreground">
-                      Pesan template pembuka saat pengunjung menekan tombol WhatsApp di Hero & Beranda.
+                      {ta("pengaturan.waHeroMsgHint")}
                     </p>
                   </div>
 
@@ -1011,7 +1015,7 @@ export default function PengaturanPage() {
                       name="stat_years"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Tahun Berdiri</FormLabel>
+                          <FormLabel>{ta("pengaturan.statYearsLabel")}</FormLabel>
                           <FormControl>
                             <Input placeholder="20+" {...field} />
                           </FormControl>
@@ -1024,7 +1028,7 @@ export default function PengaturanPage() {
                       name="stat_branches"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Jumlah Cabang</FormLabel>
+                          <FormLabel>{ta("pengaturan.statBranchesLabel")}</FormLabel>
                           <FormControl>
                             <Input placeholder="2" {...field} />
                           </FormControl>
@@ -1037,7 +1041,7 @@ export default function PengaturanPage() {
                       name="stat_customers"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Pelanggan Setia</FormLabel>
+                          <FormLabel>{ta("pengaturan.statCustomersLabel")}</FormLabel>
                           <FormControl>
                             <Input placeholder="1000+" {...field} />
                           </FormControl>
@@ -1052,7 +1056,7 @@ export default function PengaturanPage() {
               <div className="flex justify-end">
                 <Button type="submit" disabled={isSaving} className="btn-gradient-cta !text-sm">
                   {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                  Simpan Teks & Gambar
+                  {ta("pengaturan.saveContentBtn")}
                 </Button>
               </div>
 
@@ -1065,19 +1069,19 @@ export default function PengaturanPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Testimoni Pelanggan</CardTitle>
-                <CardDescription>Ulasan dan rating dari pembeli yang tampil di halaman depan.</CardDescription>
+                <CardTitle>{ta("pengaturan.testiCardTitle")}</CardTitle>
+                <CardDescription>{ta("pengaturan.testiCardDesc")}</CardDescription>
               </div>
               <Button onClick={openAddTestimonial} className="btn-gradient-cta !py-2 !px-4 !text-xs">
                 <Plus className="w-4 h-4 mr-1.5" />
-                Tambah Testimoni
+                {ta("pengaturan.addTestiBtn")}
               </Button>
             </CardHeader>
             <CardContent>
               {testimonials.length === 0 ? (
                 <div className="text-center py-12 border border-dashed rounded-xl">
                   <MessageSquareQuote className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">Belum ada testimoni.</p>
+                  <p className="text-sm text-muted-foreground">{ta("pengaturan.emptyTesti")}</p>
                 </div>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -1119,19 +1123,19 @@ export default function PengaturanPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Daftar FAQ (Pertanyaan Umum)</CardTitle>
-                <CardDescription>Kelola pertanyaan dan jawaban accordion yang sering ditanyakan pelanggan.</CardDescription>
+                <CardTitle>{ta("pengaturan.faqCardTitle")}</CardTitle>
+                <CardDescription>{ta("pengaturan.faqCardDesc")}</CardDescription>
               </div>
               <Button onClick={openAddFaq} className="btn-gradient-cta !py-2 !px-4 !text-xs">
                 <Plus className="w-4 h-4 mr-1.5" />
-                Tambah FAQ
+                {ta("pengaturan.addFaqBtn")}
               </Button>
             </CardHeader>
             <CardContent>
               {faqs.length === 0 ? (
                 <div className="text-center py-12 border border-dashed rounded-xl">
                   <HelpCircle className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">Belum ada FAQ.</p>
+                  <p className="text-sm text-muted-foreground">{ta("pengaturan.emptyFaq")}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1179,11 +1183,11 @@ export default function PengaturanPage() {
       <Dialog open={testModalOpen} onOpenChange={setTestModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingTestId ? "Edit Testimoni" : "Tambah Testimoni Baru"}</DialogTitle>
+            <DialogTitle>{editingTestId ? ta("pengaturan.modalTestiEdit") : ta("pengaturan.modalTestiCreate")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveTestimonial} className="space-y-4 pt-2">
             <div>
-              <label className="text-xs font-semibold">Nama Pelanggan</label>
+              <label className="text-xs font-semibold">{ta("pengaturan.testiNameLabel")}</label>
               <Input 
                 value={testForm.customer_name} 
                 onChange={(e) => setTestForm({ ...testForm, customer_name: e.target.value })} 
@@ -1192,26 +1196,26 @@ export default function PengaturanPage() {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold">Status / Label</label>
+              <label className="text-xs font-semibold">{ta("pengaturan.testiStatusLabel")}</label>
               <Input 
                 value={testForm.customer_status} 
                 onChange={(e) => setTestForm({ ...testForm, customer_status: e.target.value })} 
-                placeholder="Pelanggan Setia / Pembeli MacBook" 
+                placeholder={ta("pengaturan.testiStatusPh")} 
                 required 
               />
             </div>
             <div>
-              <label className="text-xs font-semibold">Isi Ulasan / Testimoni</label>
+              <label className="text-xs font-semibold">{ta("pengaturan.testiQuoteLabel")}</label>
               <Textarea 
                 value={testForm.quote} 
                 onChange={(e) => setTestForm({ ...testForm, quote: e.target.value })} 
-                placeholder="Sudah langganan dari 2018..." 
+                placeholder={ta("pengaturan.testiQuotePh")} 
                 rows={3} 
                 required 
               />
             </div>
             <div>
-              <label className="text-xs font-semibold">URL Foto Avatar (Opsional)</label>
+              <label className="text-xs font-semibold">{ta("pengaturan.testiAvatarLabel")}</label>
               <Input 
                 value={testForm.avatar_path} 
                 onChange={(e) => setTestForm({ ...testForm, avatar_path: e.target.value })} 
@@ -1219,10 +1223,10 @@ export default function PengaturanPage() {
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" disabled={isSavingTesti} onClick={() => setTestModalOpen(false)}>Batal</Button>
+              <Button type="button" variant="outline" disabled={isSavingTesti} onClick={() => setTestModalOpen(false)}>{ta("common.cancel")}</Button>
               <Button type="submit" disabled={isSavingTesti} className="btn-gradient-cta !text-xs">
                 {isSavingTesti && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
-                Simpan Testimoni
+                {ta("pengaturan.saveTestiBtn")}
               </Button>
             </div>
           </form>
@@ -1233,7 +1237,7 @@ export default function PengaturanPage() {
       <Dialog open={faqModalOpen} onOpenChange={setFaqModalOpen}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>{editingFaqId ? "Edit Pertanyaan FAQ" : "Tambah FAQ Baru"}</DialogTitle>
+            <DialogTitle>{editingFaqId ? ta("pengaturan.modalFaqEdit") : ta("pengaturan.modalFaqCreate")}</DialogTitle>
           </DialogHeader>
 
           {/* Tab Pilihan Bahasa */}
@@ -1264,10 +1268,10 @@ export default function PengaturanPage() {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold">
-                  Pertanyaan ({faqLang.toUpperCase()})
+                  {ta("pengaturan.faqQuestionLabel", { lang: faqLang.toUpperCase() })}
                 </label>
                 {faqLang === "id" && (
-                  <span className="text-[10px] text-destructive font-medium">*Wajib (Default)</span>
+                  <span className="text-[10px] text-destructive font-medium">{ta("pengaturan.requiredDefaultBadge")}</span>
                 )}
               </div>
               <Input 
@@ -1276,17 +1280,17 @@ export default function PengaturanPage() {
                   ...faqForm,
                   question: { ...faqForm.question, [faqLang]: e.target.value }
                 })} 
-                placeholder={faqLang === "id" ? "Apakah bisa tukar tambah HP lama?" : `Pertanyaan dalam bahasa ${faqLang}`} 
+                placeholder={faqLang === "id" ? ta("pengaturan.faqQuestionPhDefault") : ta("pengaturan.faqQuestionPhOther", { lang: faqLang })} 
                 required={faqLang === "id"}
               />
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold">
-                  Jawaban ({faqLang.toUpperCase()})
+                  {ta("pengaturan.faqAnswerLabel", { lang: faqLang.toUpperCase() })}
                 </label>
                 {faqLang === "id" && (
-                  <span className="text-[10px] text-destructive font-medium">*Wajib (Default)</span>
+                  <span className="text-[10px] text-destructive font-medium">{ta("pengaturan.requiredDefaultBadge")}</span>
                 )}
               </div>
               <Textarea 
@@ -1295,21 +1299,21 @@ export default function PengaturanPage() {
                   ...faqForm,
                   answer: { ...faqForm.answer, [faqLang]: e.target.value }
                 })} 
-                placeholder={faqLang === "id" ? "Tentu! Kami menerima tukar tambah..." : `Jawaban dalam bahasa ${faqLang}`} 
+                placeholder={faqLang === "id" ? ta("pengaturan.faqAnswerPhDefault") : ta("pengaturan.faqAnswerPhOther", { lang: faqLang })} 
                 rows={5} 
                 required={faqLang === "id"}
               />
             </div>
 
             <p className="text-[11px] text-muted-foreground bg-muted/40 p-2.5 rounded-md">
-              💡 <strong>Tips:</strong> Cukup isi Bahasa Indonesia sebagai default. Jika bahasa lain (Taiwan, Inggris, Vietnam, Thailand) tidak diisi, sistem otomatis menggunakan teks Bahasa Indonesia saat pengunjung mengganti bahasa.
+              💡 {ta("pengaturan.faqFallbackTip")}
             </p>
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" disabled={isSavingFaq} onClick={() => setFaqModalOpen(false)}>Batal</Button>
+              <Button type="button" variant="outline" disabled={isSavingFaq} onClick={() => setFaqModalOpen(false)}>{ta("common.cancel")}</Button>
               <Button type="submit" disabled={isSavingFaq} className="btn-gradient-cta !text-xs">
                 {isSavingFaq && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
-                Simpan FAQ
+                {ta("pengaturan.saveFaqBtn")}
               </Button>
             </div>
           </form>

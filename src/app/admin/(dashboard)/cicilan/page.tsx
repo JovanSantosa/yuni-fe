@@ -15,10 +15,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CreditCard, Loader2 } from "lucide-react";
 import { formatTWD } from "@/components/shared/ProductCard";
 import { useActionLock } from "@/hooks/useActionLock";
-import { formatDateID, toLocalDateInput } from "@/lib/date";
+import { toLocalDateInput } from "@/lib/date";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 
 export default function CicilanPage() {
+  const { ta, fmtDate, accountName } = useAdminI18n();
   const [statusFilter, setStatusFilter] = useState("all");
   const { data: plansRes, mutate } = useSWR<PaginatedResponse<any>>(
     `/admin/installments?status=${statusFilter}`,
@@ -62,23 +64,30 @@ export default function CicilanPage() {
               notes,
             }),
           });
-          toast.success("Angsuran cicilan berhasil dicatat!");
+          toast.success(ta("cicilan.toastPaySuccess"));
           setPayOpen(false);
           await Promise.all([mutate(), mutateAccounts()]);
         } catch (e: any) {
-          toast.error("Gagal mencatat cicilan", { description: e.message });
+          toast.error(ta("cicilan.toastPayFailed"), { description: e.message });
         }
       },
       { key: "pay-inst" }
     );
   };
 
+  const installmentStatusLabel = (status: string) => {
+    if (status === "completed") return ta("cicilan.statusCompleted");
+    if (status === "overdue") return ta("cicilan.statusOverdue");
+    if (status === "active") return ta("cicilan.statusActive");
+    return status;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Cicilan Langsung ke Toko</h1>
-          <p className="text-muted-foreground mt-1">Pantau piutang angsuran pelanggan, jatuh tempo, dan catat pembayaran cicilan.</p>
+          <h1 className="text-3xl font-bold tracking-tight">{ta("cicilan.title")}</h1>
+          <p className="text-muted-foreground mt-1">{ta("cicilan.subtitle")}</p>
         </div>
         <div className="w-44">
           <SearchableSelect
@@ -86,10 +95,10 @@ export default function CicilanPage() {
             searchable={false}
             onValueChange={setStatusFilter}
             options={[
-              { value: "all", label: "Semua Status" },
-              { value: "active", label: "Aktif" },
-              { value: "overdue", label: "Jatuh Tempo" },
-              { value: "completed", label: "Lunas" },
+              { value: "all", label: ta("cicilan.allStatuses") },
+              { value: "active", label: ta("cicilan.statusActive") },
+              { value: "overdue", label: ta("cicilan.statusOverdue") },
+              { value: "completed", label: ta("cicilan.statusCompleted") },
             ]}
           />
         </div>
@@ -99,18 +108,18 @@ export default function CicilanPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Invoice & Pelanggan</TableHead>
-              <TableHead>DP / Pokok + Fee</TableHead>
-              <TableHead>Tenor & Angsuran</TableHead>
-              <TableHead>Sisa Tagihan</TableHead>
-              <TableHead>Jatuh Tempo</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
+              <TableHead>{ta("cicilan.colInvoiceCustomer")}</TableHead>
+              <TableHead>{ta("cicilan.colDpReceivable")}</TableHead>
+              <TableHead>{ta("cicilan.colTenorInstallment")}</TableHead>
+              <TableHead>{ta("cicilan.colRemaining")}</TableHead>
+              <TableHead>{ta("cicilan.colDueDate")}</TableHead>
+              <TableHead>{ta("cicilan.colStatus")}</TableHead>
+              <TableHead className="text-right">{ta("cicilan.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {plans.length === 0 ? (
-              <TableRow><TableCell colSpan={7} className="h-24 text-center text-muted-foreground">Belum ada data cicilan.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="h-24 text-center text-muted-foreground">{ta("cicilan.emptyTable")}</TableCell></TableRow>
             ) : (
               plans.map((plan) => (
                 <TableRow key={plan.id}>
@@ -119,24 +128,24 @@ export default function CicilanPage() {
                     <p>{plan.customer?.name} ({plan.customer?.whatsapp || plan.customer?.phone || "-"})</p>
                   </TableCell>
                   <TableCell className="text-xs">
-                    <p>DP: {formatTWD(plan.dp_amount)}</p>
-                    <p className="text-muted-foreground">Total Piutang: {formatTWD(plan.total_receivable)}</p>
+                    <p>{ta("cicilan.dpPrefix", { amount: formatTWD(plan.dp_amount) })}</p>
+                    <p className="text-muted-foreground">{ta("cicilan.totalReceivablePrefix", { amount: formatTWD(plan.total_receivable) })}</p>
                   </TableCell>
                   <TableCell className="text-xs">
-                    <p>{plan.payments?.length || 0} / {plan.tenor_months} bulan</p>
-                    <p className="text-muted-foreground">{formatTWD(plan.monthly_amount)}/bln</p>
+                    <p>{ta("cicilan.tenorProgress", { paid: plan.payments?.length || 0, total: plan.tenor_months })}</p>
+                    <p className="text-muted-foreground">{ta("cicilan.monthlyRate", { amount: formatTWD(plan.monthly_amount) })}</p>
                   </TableCell>
                   <TableCell className="font-bold text-[var(--red)]">{formatTWD(plan.remaining_balance)}</TableCell>
-                  <TableCell className="text-xs">{formatDateID(plan.next_due_date)}</TableCell>
+                  <TableCell className="text-xs">{fmtDate(plan.next_due_date)}</TableCell>
                   <TableCell>
                     <Badge variant={plan.status === "completed" ? "outline" : plan.status === "overdue" ? "destructive" : "secondary"}>
-                      {plan.status}
+                      {installmentStatusLabel(plan.status)}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     {Number(plan.remaining_balance) > 0 && (
                       <Button size="sm" onClick={() => openPayDialog(plan)}>
-                        <CreditCard className="w-3.5 h-3.5 mr-1" /> Bayar Angsuran
+                        <CreditCard className="w-3.5 h-3.5 mr-1" /> {ta("cicilan.payBtn")}
                       </Button>
                     )}
                   </TableCell>
@@ -149,29 +158,29 @@ export default function CicilanPage() {
 
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Catat Pembayaran Cicilan ({selectedPlan?.customer?.name})</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{ta("cicilan.payDialogTitle", { name: selectedPlan?.customer?.name || "-" })}</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2 text-sm">
-            <p className="text-xs text-muted-foreground">Sisa Tagihan: <strong>{formatTWD(selectedPlan?.remaining_balance)}</strong></p>
-            <div className="space-y-1"><Label>Nominal Bayar (NT$)</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-            <div className="space-y-1"><Label>Tanggal Pembayaran</Label><Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} /></div>
+            <p className="text-xs text-muted-foreground">{ta("cicilan.remainingLabel")} <strong>{formatTWD(selectedPlan?.remaining_balance)}</strong></p>
+            <div className="space-y-1"><Label>{ta("cicilan.payAmountLabel")}</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("cicilan.payDateLabel")}</Label><Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} /></div>
             <div className="space-y-1">
-              <Label>Masuk ke Akun Kas/Bank</Label>
+              <Label>{ta("cicilan.accountLabel")}</Label>
               <SearchableSelect
                 value={accountId}
-                searchPlaceholder="Cari akun kas/bank..."
+                searchPlaceholder={ta("cicilan.accountSearch")}
                 onValueChange={setAccountId}
                 options={paymentAccounts.map((a) => ({
                   value: String(a.id),
-                  label: a.name,
+                  label: accountName(a),
                   badge: formatTWD(a.balance),
                 }))}
               />
             </div>
-            <div className="space-y-1"><Label>Catatan</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Angsuran bulan ke..." /></div>
+            <div className="space-y-1"><Label>{ta("common.notes")}</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={ta("cicilan.notesPlaceholder")} /></div>
             <div className="flex justify-end">
               <Button onClick={submitPayment} disabled={isPaying}>
                 {isPaying && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-                Simpan Angsuran
+                {ta("cicilan.submitBtn")}
               </Button>
             </div>
           </div>

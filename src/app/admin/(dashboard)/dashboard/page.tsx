@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { formatTWD } from "@/components/shared/ProductCard";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import {
   Package,
   Tags,
@@ -40,6 +41,7 @@ interface DashboardData {
 }
 
 export default function DashboardPage() {
+  const { ta } = useAdminI18n();
   const { data: response, isLoading, error } = useSWR<{ data: DashboardData }>(
     "/admin/dashboard",
     swrFetcher
@@ -50,69 +52,77 @@ export default function DashboardPage() {
   if (error) {
     return (
       <div className="p-6 bg-destructive/10 text-destructive rounded-xl border border-destructive/20">
-        Gagal memuat data dashboard. Pastikan Anda sudah login dan server berjalan.
+        {ta("common.failedLoad")}
       </div>
     );
   }
 
   const financeStats = [
     {
-      title: "Omzet Hari Ini",
+      tourId: "kpi-today-revenue",
+      title: ta("dashboard.kpiTodayRevenueTitle"),
       value: formatTWD(data?.today_revenue ?? 0),
       icon: ShoppingCart,
-      description: "Penjualan selesai hari ini",
+      description: ta("dashboard.kpiTodayRevenueDesc"),
     },
     {
-      title: "Omzet Bulan Ini",
+      tourId: "kpi-month-revenue",
+      title: ta("dashboard.kpiMonthRevenueTitle"),
       value: formatTWD(data?.month_revenue ?? 0),
       icon: TrendingUp,
-      description: `Laba Kotor: ${formatTWD(data?.month_gross_profit ?? 0)}`,
+      description: ta("dashboard.kpiMonthRevenueDesc", { amount: formatTWD(data?.month_gross_profit ?? 0) }),
     },
     {
-      title: "Laba Bersih Bulan Ini",
+      tourId: "kpi-month-net-profit",
+      title: ta("dashboard.kpiMonthNetProfitTitle"),
       value: formatTWD(data?.month_net_profit ?? 0),
       icon: BarChart3,
-      description: "Setelah HPP & biaya operasional",
+      description: ta("dashboard.kpiMonthNetProfitDesc"),
       highlight: (data?.month_net_profit ?? 0) >= 0,
     },
     {
-      title: "Nilai Aset Persediaan",
+      tourId: "kpi-inventory-value",
+      title: ta("dashboard.kpiInventoryValueTitle"),
       value: formatTWD(data?.inventory_asset_value ?? 0),
       icon: Smartphone,
-      description: `${data?.available_units_count ?? 0} unit IMEI siap jual`,
+      description: ta("dashboard.kpiInventoryValueDesc", { count: data?.available_units_count ?? 0 }),
     },
     {
-      title: "Piutang Cicilan Aktif",
+      tourId: "kpi-active-receivables",
+      title: ta("dashboard.kpiReceivablesTitle"),
       value: formatTWD(data?.active_receivables ?? 0),
       icon: CalendarClock,
-      description: `${data?.overdue_installments_count ?? 0} cicilan lewat jatuh tempo`,
+      description: ta("dashboard.kpiReceivablesDesc", { count: data?.overdue_installments_count ?? 0 }),
       alert: (data?.overdue_installments_count ?? 0) > 0,
     },
     {
-      title: "Hutang Supplier",
+      tourId: "kpi-supplier-debt",
+      title: ta("dashboard.kpiSupplierDebtTitle"),
       value: formatTWD(data?.supplier_debt_balance ?? 0),
       icon: Wallet,
-      description: "Sisa hutang pembelian tempo",
+      description: ta("dashboard.kpiSupplierDebtDesc"),
       alert: (data?.supplier_debt_balance ?? 0) > 0,
     },
   ];
 
   const catalogStats = [
-    { title: "Total Produk", value: data?.total_products ?? 0, icon: Package, description: "SKU / model katalog" },
-    { title: "Total Kategori", value: data?.total_categories ?? 0, icon: Tags, description: "Kategori produk" },
-    { title: "Produk Unggulan", value: data?.featured_products ?? 0, icon: Star, description: "Tampil di halaman utama" },
+    { tourId: "cat-total-products", title: ta("dashboard.catTotalProductsTitle"), value: data?.total_products ?? 0, icon: Package, description: ta("dashboard.catTotalProductsDesc") },
+    { tourId: "cat-total-categories", title: ta("dashboard.catTotalCategoriesTitle"), value: data?.total_categories ?? 0, icon: Tags, description: ta("dashboard.catTotalCategoriesDesc") },
+    { tourId: "cat-featured", title: ta("dashboard.catFeaturedTitle"), value: data?.featured_products ?? 0, icon: Star, description: ta("dashboard.catFeaturedDesc") },
     {
-      title: "Stok Menipis",
+      tourId: "cat-low-stock",
+      title: ta("dashboard.catLowStockTitle"),
       value: data?.low_stock ?? 0,
       icon: AlertTriangle,
-      description: "Butuh restock segera",
+      description: ta("dashboard.catLowStockDesc"),
       alert: (data?.low_stock ?? 0) > 0,
     },
     {
-      title: "Stok Habis",
+      tourId: "cat-out-of-stock",
+      title: ta("dashboard.catOutOfStockTitle"),
       value: data?.out_of_stock ?? 0,
       icon: AlertCircle,
-      description: "Tidak tersedia di cabang",
+      description: ta("dashboard.catOutOfStockDesc"),
       danger: (data?.out_of_stock ?? 0) > 0,
     },
   ];
@@ -121,25 +131,25 @@ export default function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard ERP</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{ta("dashboard.title")}</h1>
           <p className="text-muted-foreground mt-1">
-            Ringkasan keuangan, inventaris IMEI, piutang cicilan, dan katalog Yuni Counter.
+            {ta("dashboard.subtitle")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" data-tour="quick-actions">
           <Link href="/admin/kasir">
             <Button size="sm">
-              <ShoppingCart className="w-4 h-4 mr-1.5" /> Buka Kasir (POS)
+              <ShoppingCart className="w-4 h-4 mr-1.5" /> {ta("dashboard.openPos")}
             </Button>
           </Link>
           <Link href="/admin/pembelian">
             <Button size="sm" variant="outline">
-              <Truck className="w-4 h-4 mr-1.5" /> Stok Masuk
+              <Truck className="w-4 h-4 mr-1.5" /> {ta("dashboard.stockIn")}
             </Button>
           </Link>
           <Link href="/admin/laporan">
             <Button size="sm" variant="outline">
-              <BarChart3 className="w-4 h-4 mr-1.5" /> Laba Rugi & Neraca
+              <BarChart3 className="w-4 h-4 mr-1.5" /> {ta("dashboard.pnlBalance")}
             </Button>
           </Link>
         </div>
@@ -148,7 +158,7 @@ export default function DashboardPage() {
       {/* Financial & ERP KPIs */}
       <div className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Keuangan & Operasional (TWD)
+          {ta("dashboard.financeSectionTitle")}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {isLoading
@@ -166,7 +176,11 @@ export default function DashboardPage() {
                   </Card>
                 ))
             : financeStats.map((stat, i) => (
-                <Card key={i} className={stat.alert ? "border-orange-500/50 bg-orange-500/5" : ""}>
+                <Card
+                  key={i}
+                  data-tour={stat.tourId}
+                  className={stat.alert ? "border-orange-500/50 bg-orange-500/5" : ""}
+                >
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">
                       {stat.title}
@@ -185,7 +199,7 @@ export default function DashboardPage() {
       {/* Catalog Stats */}
       <div className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Status Katalog
+          {ta("dashboard.catalogSectionTitle")}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {isLoading
@@ -205,6 +219,7 @@ export default function DashboardPage() {
             : catalogStats.map((stat, i) => (
                 <Card
                   key={i}
+                  data-tour={stat.tourId}
                   className={
                     stat.danger
                       ? "border-destructive/50 bg-destructive/5"

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import {
   LayoutDashboard,
   Package,
@@ -24,47 +25,48 @@ import {
 
 const navGroups = [
   {
-    title: "Utama",
-    items: [{ href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard }],
+    titleKey: "shell.groups.main",
+    items: [{ href: "/admin/dashboard", labelKey: "shell.nav.dashboard", icon: LayoutDashboard }],
   },
   {
-    title: "Kasir & Penjualan",
+    titleKey: "shell.groups.posSales",
     items: [
-      { href: "/admin/kasir", label: "Kasir (POS)", icon: ShoppingCart },
-      { href: "/admin/penjualan", label: "Penjualan & Retur", icon: ReceiptText },
-      { href: "/admin/cicilan", label: "Cicilan Toko", icon: CalendarClock },
-      { href: "/admin/servis", label: "Servis Unit HP", icon: Wrench },
+      { href: "/admin/kasir", labelKey: "shell.nav.kasir", icon: ShoppingCart },
+      { href: "/admin/penjualan", labelKey: "shell.nav.penjualan", icon: ReceiptText },
+      { href: "/admin/cicilan", labelKey: "shell.nav.cicilan", icon: CalendarClock },
+      { href: "/admin/servis", labelKey: "shell.nav.servis", icon: Wrench },
     ],
   },
   {
-    title: "Inventaris & Stok",
+    titleKey: "shell.groups.inventory",
     items: [
-      { href: "/admin/pembelian", label: "Stok Masuk & Pembelian", icon: Truck },
-      { href: "/admin/produk", label: "Etalase Produk & IMEI", icon: Package },
-      { href: "/admin/transfer", label: "Transfer Cabang", icon: ArrowLeftRight },
-      { href: "/admin/kategori", label: "Kategori, Brand & Seri", icon: Tags },
+      { href: "/admin/pembelian", labelKey: "shell.nav.pembelian", icon: Truck },
+      { href: "/admin/produk", labelKey: "shell.nav.produk", icon: Package },
+      { href: "/admin/transfer", labelKey: "shell.nav.transfer", icon: ArrowLeftRight },
+      { href: "/admin/kategori", labelKey: "shell.nav.kategori", icon: Tags },
     ],
   },
   {
-    title: "Kontak & Keuangan",
+    titleKey: "shell.groups.contactsFinance",
     items: [
-      { href: "/admin/kontak", label: "Pelanggan & Supplier", icon: Users },
-      { href: "/admin/keuangan", label: "Keuangan & Kas", icon: Wallet },
-      { href: "/admin/laporan", label: "Laba Rugi & Neraca", icon: BarChart3 },
+      { href: "/admin/kontak", labelKey: "shell.nav.kontak", icon: Users },
+      { href: "/admin/keuangan", labelKey: "shell.nav.keuangan", icon: Wallet },
+      { href: "/admin/laporan", labelKey: "shell.nav.laporan", icon: BarChart3 },
     ],
   },
   {
-    title: "Sistem",
+    titleKey: "shell.groups.system",
     items: [
-      { href: "/admin/pengaturan", label: "Pengaturan", icon: Settings },
-      { href: "/admin/profil", label: "Profil Akun", icon: User },
-      { href: "/admin/log-aktivitas", label: "Log Aktivitas", icon: History },
+      { href: "/admin/pengaturan", labelKey: "shell.nav.pengaturan", icon: Settings },
+      { href: "/admin/profil", labelKey: "shell.nav.profil", icon: User },
+      { href: "/admin/log-aktivitas", labelKey: "shell.nav.logAktivitas", icon: History },
     ],
   },
 ];
 
 export function Sidebar({ onItemClick }: { onItemClick?: () => void } = {}) {
   const pathname = usePathname();
+  const { ta } = useAdminI18n();
 
   return (
     <div className="flex flex-col h-full bg-sidebar border-r border-sidebar-border overflow-y-auto">
@@ -88,7 +90,7 @@ export function Sidebar({ onItemClick }: { onItemClick?: () => void } = {}) {
               Yuni Counter
             </span>
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              ERP & POS System
+              {ta("shell.brandSubtitle", "ERP & POS System")}
             </span>
           </div>
         </Link>
@@ -96,9 +98,9 @@ export function Sidebar({ onItemClick }: { onItemClick?: () => void } = {}) {
 
       <div className="flex-1 px-3 py-2 space-y-4">
         {navGroups.map((group) => (
-          <div key={group.title} className="space-y-1">
+          <div key={group.titleKey} className="space-y-1">
             <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-              {group.title}
+              {ta(group.titleKey)}
             </p>
             {group.items.map((item) => {
               const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -115,7 +117,7 @@ export function Sidebar({ onItemClick }: { onItemClick?: () => void } = {}) {
                   )}
                 >
                   <item.icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{ta(item.labelKey)}</span>
                 </Link>
               );
             })}

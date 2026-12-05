@@ -12,6 +12,7 @@ import {
 import { formatTWD } from "@/components/shared/ProductCard";
 import { formatDateEN, formatDateTimeEN } from "@/lib/date";
 import { useSettings } from "@/hooks/useCoreData";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import {
   buildUnitIdentifiers,
   buildUnitSpecs,
@@ -40,6 +41,7 @@ export function InvoiceReceiptDialog({
 }) {
   const [format, setFormat] = useState<ReceiptPrintFormat>("thermal");
   const { settings } = useSettings();
+  const { ta } = useAdminI18n();
 
   if (!sale) return null;
 
@@ -92,7 +94,7 @@ export function InvoiceReceiptDialog({
     ].filter(Boolean);
 
     navigator.clipboard.writeText(lines.join("\n"));
-    toast.success("Ringkasan struk disalin! Siap paste ke WhatsApp.");
+    toast.success(ta("sharedComponents.receiptCopiedToast"));
   };
 
   return (
@@ -102,7 +104,7 @@ export function InvoiceReceiptDialog({
           <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-green-500" />
-              Pratinjau Struk #{sale.invoice_number}
+              {ta("sharedComponents.receiptPreviewTitle", { invoice: sale.invoice_number })}
             </DialogTitle>
             <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs">
               <button
@@ -115,7 +117,7 @@ export function InvoiceReceiptDialog({
                 }`}
               >
                 <Receipt className="w-3.5 h-3.5" />
-                Struk Thermal (80mm)
+                {ta("sharedComponents.receiptThermalTab")}
               </button>
               <button
                 type="button"
@@ -127,7 +129,7 @@ export function InvoiceReceiptDialog({
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
-                Nota Resmi (A4)
+                {ta("sharedComponents.receiptA4Tab")}
               </button>
             </div>
           </div>
@@ -480,21 +482,21 @@ export function InvoiceReceiptDialog({
 
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={copySummary}>
-            <Copy className="w-4 h-4 mr-1.5" /> Salin Teks WA
+            <Copy className="w-4 h-4 mr-1.5" /> {ta("sharedComponents.receiptCopyWaBtn")}
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => downloadReceiptPdf(sale, storeInfo)}
           >
-            <FileDown className="w-4 h-4 mr-1.5" /> Download PDF
+            <FileDown className="w-4 h-4 mr-1.5" /> {ta("sharedComponents.receiptDownloadPdfBtn")}
           </Button>
           <Button
             type="button"
             onClick={() => printReceiptDocument(sale, format, storeInfo)}
           >
             <Printer className="w-4 h-4 mr-1.5" />{" "}
-            {format === "thermal" ? "Cetak Struk (80mm)" : "Cetak Nota (A4)"}
+            {format === "thermal" ? ta("sharedComponents.receiptPrintThermalBtn") : ta("sharedComponents.receiptPrintA4Btn")}
           </Button>
         </div>
       </DialogContent>

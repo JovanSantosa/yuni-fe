@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { API_BASE_URL, fetchApi, swrFetcher } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { useActionLock } from "@/hooks/useActionLock";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,6 +68,7 @@ const SYNCED_TABS_LIST = [
  * testing spreadsheet permissions, and triggering full 22-tab ERP syncs.
  */
 export function GoogleSheetsSettingsTab() {
+  const { ta } = useAdminI18n();
   const { data: res, mutate, isLoading } = useSWR<{ data: GoogleSheetsStatus }>(
     "/admin/google-sheets/status",
     swrFetcher
@@ -107,15 +109,15 @@ export function GoogleSheetsSettingsTab() {
             body: formData,
           });
 
-          toast.success("Konfigurasi Google Sheets disimpan!");
+          toast.success(ta("sheets.toastConfigSaved"));
           setJsonFile(null);
           if (fileInputRef.current) fileInputRef.current.value = "";
           setSpreadsheetDraft(null);
           setAutoSyncDraft(null);
           await mutate();
         } catch (err: unknown) {
-          toast.error("Gagal menyimpan konfigurasi", {
-            description: err instanceof Error ? err.message : "Terjadi kesalahan",
+          toast.error(ta("sheets.toastConfigFailed"), {
+            description: err instanceof Error ? err.message : ta("errorBoundary.fallbackMsg"),
           });
         }
       },
@@ -134,10 +136,10 @@ export function GoogleSheetsSettingsTab() {
               spreadsheet_id: spreadsheetValue.trim() || undefined,
             }),
           });
-          toast.success(response.message || "Koneksi berhasil!");
+          toast.success(response.message || ta("sheets.toastTestSuccess"));
         } catch (err: unknown) {
-          toast.error("Tes koneksi gagal", {
-            description: err instanceof Error ? err.message : "Periksa akses Editor Service Account",
+          toast.error(ta("sheets.toastTestFailed"), {
+            description: err instanceof Error ? err.message : ta("sheets.toastTestFallback"),
           });
         }
       },
@@ -153,11 +155,11 @@ export function GoogleSheetsSettingsTab() {
             method: "POST",
             requireAuth: true,
           });
-          toast.success(response.message || "Sinkronisasi selesai!");
+          toast.success(response.message || ta("sheets.toastSyncSuccess"));
           await mutate();
         } catch (err: unknown) {
-          toast.error("Sinkronisasi gagal", {
-            description: err instanceof Error ? err.message : "Terjadi kesalahan",
+          toast.error(ta("sheets.toastSyncFailed"), {
+            description: err instanceof Error ? err.message : ta("errorBoundary.fallbackMsg"),
           });
           await mutate();
         }
@@ -169,7 +171,7 @@ export function GoogleSheetsSettingsTab() {
   const copyServiceEmail = () => {
     if (!status?.service_account_email) return;
     navigator.clipboard.writeText(status.service_account_email);
-    toast.success("Email Service Account disalin.");
+    toast.success(ta("sheets.toastEmailCopied"));
   };
 
   const downloadExcelWithPhotos = async () => {
@@ -200,10 +202,10 @@ export function GoogleSheetsSettingsTab() {
           a.click();
           a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
-          toast.success("File Excel (.xlsx + Foto tertanam) berhasil diunduh!");
+          toast.success(ta("sheets.toastExcelSuccess"));
         } catch (err: unknown) {
-          toast.error("Gagal export Excel", {
-            description: err instanceof Error ? err.message : "Terjadi kesalahan",
+          toast.error(ta("sheets.toastExcelFailed"), {
+            description: err instanceof Error ? err.message : ta("errorBoundary.fallbackMsg"),
           });
         }
       },
@@ -219,21 +221,21 @@ export function GoogleSheetsSettingsTab() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <TableProperties className="w-5 h-5 text-[var(--red)]" />
-                Integrasi Google Spreadsheet (Service Account)
+                {ta("sheets.title")}
               </CardTitle>
               <CardDescription className="mt-1">
-                Sinkronkan seluruh data ERP (22 tab detail: Stok IMEI, Penjualan, Servis HP Pelanggan, Laba Rugi, Neraca, Cicilan, Foto ARC, Pembelian PO, dan Jurnal) langsung ke Google Spreadsheet Anda.
+                {ta("sheets.subtitle")}
               </CardDescription>
             </div>
             {!isLoading && (
               <Badge variant={status?.is_configured ? "secondary" : "outline"} className="shrink-0">
                 {status?.is_configured ? (
                   <span className="inline-flex items-center gap-1.5 text-green-600 dark:text-green-400">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Siap Digunakan
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {ta("sheets.badgeReady")}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
-                    <AlertTriangle className="w-3.5 h-3.5" /> Belum Lengkap
+                    <AlertTriangle className="w-3.5 h-3.5" /> {ta("sheets.badgeIncomplete")}
                   </span>
                 )}
               </Badge>
@@ -246,9 +248,9 @@ export function GoogleSheetsSettingsTab() {
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
               <div>
-                <p className="font-semibold">Anda sedang mengakses dari mode Lokal (`localhost`)</p>
+                <p className="font-semibold">{ta("sheets.localWarningTitle")}</p>
                 <p className="mt-0.5 opacity-90">
-                  Server Google Sheets tidak bisa mengunduh gambar `=IMAGE(...)` dari alamat `localhost` di laptop. Jalankan tombol <strong>Sync Google Sheets</strong> dari domain HTTPS live Anda agar gambar langsung tampil di sel, atau gunakan tombol <strong>Download Excel (.xlsx + Foto)</strong> yang menyematkan gambar fisik secara offline.
+                  {ta("sheets.localWarningDesc")}
                 </p>
               </div>
             </div>
@@ -259,25 +261,25 @@ export function GoogleSheetsSettingsTab() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label className="text-sm font-semibold flex items-center gap-2">
                 <FileJson className="w-4 h-4 text-[var(--red)]" />
-                1. File Kredensial Service Account (.json)
+                {ta("sheets.step1Title")}
               </Label>
               {status?.has_credentials ? (
                 <Badge variant="outline" className="border-green-500/40 text-green-600 dark:text-green-400 text-[11px]">
-                  File JSON Tersimpan Aman
+                  {ta("sheets.credSavedBadge")}
                 </Badge>
               ) : (
                 <Badge variant="destructive" className="text-[11px]">
-                  Belum Diupload
+                  {ta("sheets.credMissingBadge")}
                 </Badge>
               )}
             </div>
 
             {status?.service_account_email && (
               <div className="flex flex-wrap items-center gap-2 text-xs bg-card border rounded-lg px-3 py-2">
-                <span className="text-muted-foreground">Email Bot:</span>
+                <span className="text-muted-foreground">{ta("sheets.botEmailLabel")}</span>
                 <code className="font-mono font-medium break-all">{status.service_account_email}</code>
                 <Button type="button" variant="ghost" size="sm" className="h-6 px-2 ml-auto" onClick={copyServiceEmail}>
-                  <Copy className="w-3 h-3 mr-1" /> Salin
+                  <Copy className="w-3 h-3 mr-1" /> {ta("sheets.copyBtn")}
                 </Button>
               </div>
             )}
@@ -297,30 +299,30 @@ export function GoogleSheetsSettingsTab() {
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="w-4 h-4 mr-1.5" />
-                {status?.has_credentials ? "Ganti File JSON" : "Pilih File Service Account (.json)"}
+                {status?.has_credentials ? ta("sheets.replaceJsonBtn") : ta("sheets.chooseJsonBtn")}
               </Button>
               {jsonFile && (
                 <span className="text-xs text-foreground font-medium">
-                  Terpilih: {jsonFile.name} (klik Simpan Konfigurasi)
+                  {ta("sheets.selectedFileHint", { name: jsonFile.name })}
                 </span>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              File disimpan di storage privat server (`storage/app/private`) dan tidak dapat diakses dari URL publik.
+              {ta("sheets.privateStorageHint")}
             </p>
           </div>
 
           {/* 2. Spreadsheet URL / ID */}
           <div className="space-y-2">
             <Label htmlFor="gs-spreadsheet-id" className="text-sm font-semibold">
-              2. Link atau ID Google Spreadsheet
+              {ta("sheets.step2Title")}
             </Label>
             <div className="flex flex-wrap gap-2">
               <Input
                 id="gs-spreadsheet-id"
                 value={spreadsheetValue}
                 onChange={(e) => setSpreadsheetDraft(e.target.value)}
-                placeholder="Paste link https://docs.google.com/spreadsheets/d/.../edit atau ID spreadsheet"
+                placeholder={ta("sheets.spreadsheetPh")}
                 className="flex-1 min-w-[240px] font-mono text-xs"
               />
               {status?.spreadsheet_url && (
@@ -329,21 +331,21 @@ export function GoogleSheetsSettingsTab() {
                   variant="outline"
                   onClick={() => window.open(status.spreadsheet_url!, "_blank", "noopener,noreferrer")}
                 >
-                  <ExternalLink className="w-4 h-4 mr-1.5" /> Buka Spreadsheet
+                  <ExternalLink className="w-4 h-4 mr-1.5" /> {ta("sheets.openSheetBtn")}
                 </Button>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Pastikan Anda sudah menekan tombol <strong>Share / Bagikan</strong> di Spreadsheet dan menambahkan email Service Account di atas sebagai <strong>Editor</strong>.
+              {ta("sheets.shareHint")}
             </p>
           </div>
 
           {/* 3. Auto Sync Toggle */}
           <div className="flex items-center justify-between gap-4 rounded-xl border p-4 bg-card">
             <div className="space-y-0.5">
-              <Label className="text-sm font-semibold">3. Auto-Sync Otomatis Setelah Transaksi</Label>
+              <Label className="text-sm font-semibold">{ta("sheets.step3Title")}</Label>
               <p className="text-xs text-muted-foreground">
-                Jika aktif, setiap kali ada Checkout Kasir, Pembelian Stok, Bayar Cicilan, Mutasi, Pengeluaran, atau Update Kontak, data langsung dikirim ke Spreadsheet di latar belakang.
+                {ta("sheets.step3Desc")}
               </p>
             </div>
             <Switch
@@ -356,7 +358,7 @@ export function GoogleSheetsSettingsTab() {
           <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t">
             <Button type="button" onClick={saveConfig} disabled={isSaving}>
               {isSaving ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Save className="w-4 h-4 mr-1.5" />}
-              Simpan Konfigurasi
+              {ta("sheets.saveConfigBtn")}
             </Button>
 
             <Button
@@ -366,7 +368,7 @@ export function GoogleSheetsSettingsTab() {
               disabled={isTesting || !status?.has_credentials || !spreadsheetValue.trim()}
             >
               {isTesting ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <PlugZap className="w-4 h-4 mr-1.5" />}
-              Test Koneksi
+              {ta("sheets.testConnBtn")}
             </Button>
 
             <Button
@@ -377,7 +379,7 @@ export function GoogleSheetsSettingsTab() {
               className="sm:ml-auto"
             >
               {isExportingExcel ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <FileDown className="w-4 h-4 mr-1.5" />}
-              Download Excel (.xlsx + Foto)
+              {ta("sheets.downloadExcelBtn")}
             </Button>
 
             <Button
@@ -387,38 +389,41 @@ export function GoogleSheetsSettingsTab() {
               disabled={isSyncing || !status?.is_configured}
             >
               {isSyncing ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-1.5" />}
-              Sync Google Sheets (20 Tab)
+              {ta("sheets.syncNowBtn")}
             </Button>
           </div>
 
           {/* Last Sync & Error Log */}
           <div className="grid sm:grid-cols-2 gap-4 text-xs">
             <div className="rounded-xl border p-3.5 bg-muted/20 space-y-1">
-              <div className="font-semibold text-foreground">Status Sinkronisasi Terakhir</div>
+              <div className="font-semibold text-foreground">{ta("sheets.lastSyncTitle")}</div>
               {status?.last_synced_at ? (
                 <>
                   <p className="text-muted-foreground">
-                    Waktu: <span className="font-medium text-foreground">{status.last_synced_at}</span> (Taiwan)
+                    {ta("sheets.lastSyncTime", { time: status.last_synced_at })}
                   </p>
                   {status.last_summary && (
                     <p className="text-muted-foreground">
-                      Hasil: <span className="font-medium text-foreground">{status.last_summary.sheets_synced} tab</span> ({status.last_summary.total_rows} baris) ke{" "}
-                      <span className="font-medium text-foreground">{status.last_summary.title}</span>
+                      {ta("sheets.lastSyncResult", {
+                        sheets: status.last_summary.sheets_synced ?? 0,
+                        rows: status.last_summary.total_rows ?? 0,
+                        title: status.last_summary.title ?? "-",
+                      })}
                     </p>
                   )}
                 </>
               ) : (
-                <p className="text-muted-foreground">Belum pernah dilakukan sinkronisasi.</p>
+                <p className="text-muted-foreground">{ta("sheets.neverSynced")}</p>
               )}
               {status?.last_error && (
                 <p className="text-destructive font-medium pt-1">
-                  Error terakhir: {status.last_error}
+                  {ta("sheets.lastErrorPrefix", { error: status.last_error })}
                 </p>
               )}
             </div>
 
             <div className="rounded-xl border p-3.5 bg-muted/20 space-y-1">
-              <div className="font-semibold text-foreground">Cakupan Data yang Disinkronkan (20 Tab)</div>
+              <div className="font-semibold text-foreground">{ta("sheets.scopeTitle")}</div>
               <ul className="list-disc pl-4 space-y-0.5 text-muted-foreground">
                 {SYNCED_TABS_LIST.map((item) => (
                   <li key={item}>{item}</li>

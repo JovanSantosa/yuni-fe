@@ -15,8 +15,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Plus, Edit2, Trash2, Loader2, Camera, Upload, X, UserSquare2, ZoomIn } from "lucide-react";
 import { useActionLock } from "@/hooks/useActionLock";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 
 export default function KontakPage() {
+  const { ta } = useAdminI18n();
   const { data: custRes, mutate: mutateCust } = useSWR<{ data: Customer[] }>("/admin/customers", swrFetcher);
   const { data: supRes, mutate: mutateSup } = useSWR<{ data: Supplier[] }>("/admin/suppliers", swrFetcher);
 
@@ -104,7 +106,7 @@ export default function KontakPage() {
 
   const saveCustomer = async () => {
     if (!cName.trim()) {
-      toast.error("Nama pelanggan wajib diisi");
+      toast.error(ta("kontak.toastCustNameRequired"));
       return;
     }
 
@@ -131,12 +133,12 @@ export default function KontakPage() {
             requireAuth: true,
             body: formData,
           });
-          toast.success("Data pelanggan disimpan");
+          toast.success(ta("kontak.toastCustSaved"));
           setCustOpen(false);
           clearSelectedPhoto();
           await mutateCust();
         } catch (e: any) {
-          toast.error("Gagal simpan", { description: e.message });
+          toast.error(ta("kontak.toastSaveFailed"), { description: e.message });
         }
       },
       { key: "save-cust" }
@@ -148,10 +150,10 @@ export default function KontakPage() {
       async () => {
         try {
           await fetchApi(`/admin/customers/${id}`, { method: "DELETE", requireAuth: true });
-          toast.success("Pelanggan dihapus");
+          toast.success(ta("kontak.toastCustDeleted"));
           await mutateCust();
         } catch (e: any) {
-          toast.error("Gagal menghapus pelanggan", { description: e.message });
+          toast.error(ta("kontak.toastCustDeleteFailed"), { description: e.message });
         }
       },
       { key: `del-cust-${id}` }
@@ -167,11 +169,11 @@ export default function KontakPage() {
             requireAuth: true,
             body: JSON.stringify({ name: sName, phone: sPhone, address: sAddress }),
           });
-          toast.success("Data supplier disimpan");
+          toast.success(ta("kontak.toastSupSaved"));
           setSupOpen(false);
           await mutateSup();
         } catch (e: any) {
-          toast.error("Gagal simpan", { description: e.message });
+          toast.error(ta("kontak.toastSaveFailed"), { description: e.message });
         }
       },
       { key: "save-sup" }
@@ -183,10 +185,10 @@ export default function KontakPage() {
       async () => {
         try {
           await fetchApi(`/admin/suppliers/${id}`, { method: "DELETE", requireAuth: true });
-          toast.success("Supplier dihapus");
+          toast.success(ta("kontak.toastSupDeleted"));
           await mutateSup();
         } catch (e: any) {
-          toast.error("Gagal menghapus supplier", { description: e.message });
+          toast.error(ta("kontak.toastSupDeleteFailed"), { description: e.message });
         }
       },
       { key: `del-sup-${id}` }
@@ -196,32 +198,32 @@ export default function KontakPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Pelanggan & Supplier</h1>
-        <p className="text-muted-foreground mt-1">Database pelanggan (foto verifikasi ARC, garansi, buyback & cicilan) dan supplier stok toko.</p>
+        <h1 className="text-3xl font-bold tracking-tight">{ta("kontak.title")}</h1>
+        <p className="text-muted-foreground mt-1">{ta("kontak.subtitle")}</p>
       </div>
 
       <Tabs defaultValue="customers">
         <TabsList>
-          <TabsTrigger value="customers">Pelanggan ({customers.length})</TabsTrigger>
-          <TabsTrigger value="suppliers">Supplier ({suppliers.length})</TabsTrigger>
+          <TabsTrigger value="customers">{ta("kontak.tabCustomers", { count: customers.length })}</TabsTrigger>
+          <TabsTrigger value="suppliers">{ta("kontak.tabSuppliers", { count: suppliers.length })}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="customers" className="space-y-4 pt-4">
           <div className="flex justify-end">
             <Button onClick={openAddCustomer}>
-              <Plus className="w-4 h-4 mr-1.5" /> Tambah Pelanggan
+              <Plus className="w-4 h-4 mr-1.5" /> {ta("kontak.addCustomerBtn")}
             </Button>
           </div>
           <div className="rounded-xl border bg-card">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-20">Foto + ARC</TableHead>
-                  <TableHead>Nama</TableHead>
-                  <TableHead>HP / WhatsApp</TableHead>
-                  <TableHead>No. ARC / Paspor</TableHead>
-                  <TableHead>Transaksi</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableHead className="w-20">{ta("kontak.colPhotoArc")}</TableHead>
+                  <TableHead>{ta("kontak.colName")}</TableHead>
+                  <TableHead>{ta("kontak.colPhoneWa")}</TableHead>
+                  <TableHead>{ta("kontak.colIdNumber")}</TableHead>
+                  <TableHead>{ta("kontak.colTransactions")}</TableHead>
+                  <TableHead className="text-right">{ta("kontak.colActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -233,7 +235,7 @@ export default function KontakPage() {
                           type="button"
                           onClick={() => setZoomCustomer(c)}
                           className="group relative w-12 h-12 rounded-lg overflow-hidden border bg-muted cursor-pointer block"
-                          title="Lihat foto pelanggan & ARC"
+                          title={ta("kontak.viewArcTitle")}
                         >
                           <Image
                             src={c.photo_url}
@@ -255,7 +257,7 @@ export default function KontakPage() {
                     <TableCell className="font-medium">{c.name}</TableCell>
                     <TableCell className="text-xs">{c.phone || c.whatsapp || "-"}</TableCell>
                     <TableCell className="text-xs font-mono">{c.id_number || "-"}</TableCell>
-                    <TableCell className="text-xs">{c.sales_count || 0} beli • {c.installment_plans_count || 0} cicilan</TableCell>
+                    <TableCell className="text-xs">{ta("kontak.txSummary", { sales: c.sales_count || 0, installments: c.installment_plans_count || 0 })}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="icon" onClick={() => openEditCustomer(c)}><Edit2 className="w-4 h-4" /></Button>
                       <Button
@@ -278,18 +280,18 @@ export default function KontakPage() {
         <TabsContent value="suppliers" className="space-y-4 pt-4">
           <div className="flex justify-end">
             <Button onClick={() => { setSupEdit(null); setSName(""); setSPhone(""); setSAddress(""); setSupOpen(true); }}>
-              <Plus className="w-4 h-4 mr-1.5" /> Tambah Supplier
+              <Plus className="w-4 h-4 mr-1.5" /> {ta("kontak.addSupplierBtn")}
             </Button>
           </div>
           <div className="rounded-xl border bg-card">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Nama Supplier</TableHead>
-                  <TableHead>Kontak</TableHead>
-                  <TableHead>Alamat</TableHead>
-                  <TableHead>Pembelian</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableHead>{ta("kontak.colSupplierName")}</TableHead>
+                  <TableHead>{ta("kontak.colContact")}</TableHead>
+                  <TableHead>{ta("kontak.colAddress")}</TableHead>
+                  <TableHead>{ta("kontak.colPurchases")}</TableHead>
+                  <TableHead className="text-right">{ta("kontak.colActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -298,7 +300,7 @@ export default function KontakPage() {
                     <TableCell className="font-medium">{s.name}</TableCell>
                     <TableCell className="text-xs">{s.phone || "-"}</TableCell>
                     <TableCell className="text-xs">{s.address || "-"}</TableCell>
-                    <TableCell className="text-xs">{s.purchases_count || 0} PO</TableCell>
+                    <TableCell className="text-xs">{ta("kontak.poSummary", { count: s.purchases_count || 0 })}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="icon" onClick={() => { setSupEdit(s); setSName(s.name); setSPhone(s.phone || ""); setSAddress(s.address || ""); setSupOpen(true); }}><Edit2 className="w-4 h-4" /></Button>
                       <Button
@@ -327,15 +329,15 @@ export default function KontakPage() {
         }}
       >
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{custEdit ? "Edit Pelanggan" : "Tambah Pelanggan"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{custEdit ? ta("kontak.editCustomerTitle") : ta("kontak.createCustomerTitle")}</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2">
-            <div className="space-y-1"><Label>Nama</Label><Input value={cName} onChange={(e) => setCName(e.target.value)} placeholder="Nama sesuai ARC / Paspor" /></div>
-            <div className="space-y-1"><Label>No. HP / WhatsApp</Label><Input value={cPhone} onChange={(e) => setCPhone(e.target.value)} placeholder="cth: 0912345678" /></div>
-            <div className="space-y-1"><Label>No. ARC / Paspor (untuk cicilan & buyback)</Label><Input value={cIdNo} onChange={(e) => setCIdNo(e.target.value)} placeholder="cth: FA12345678" /></div>
-            <div className="space-y-1"><Label>Alamat</Label><Input value={cAddress} onChange={(e) => setCAddress(e.target.value)} placeholder="Alamat di Taiwan" /></div>
+            <div className="space-y-1"><Label>{ta("kontak.colName")}</Label><Input value={cName} onChange={(e) => setCName(e.target.value)} placeholder={ta("kontak.namePh")} /></div>
+            <div className="space-y-1"><Label>{ta("kontak.phoneLabel")}</Label><Input value={cPhone} onChange={(e) => setCPhone(e.target.value)} placeholder={ta("kontak.phonePh")} /></div>
+            <div className="space-y-1"><Label>{ta("kontak.idLabel")}</Label><Input value={cIdNo} onChange={(e) => setCIdNo(e.target.value)} placeholder={ta("kontak.idPh")} /></div>
+            <div className="space-y-1"><Label>{ta("kontak.addressLabel")}</Label><Input value={cAddress} onChange={(e) => setCAddress(e.target.value)} placeholder={ta("kontak.addressPh")} /></div>
 
             <div className="space-y-2 pt-1">
-              <Label>Foto Pelanggan Bersama ARC</Label>
+              <Label>{ta("kontak.photoArcLabel")}</Label>
               <input
                 ref={photoInputRef}
                 type="file"
@@ -348,7 +350,7 @@ export default function KontakPage() {
                   <div className="relative w-full h-52">
                     <Image
                       src={cPhotoPreview}
-                      alt="Pratinjau foto pelanggan dengan ARC"
+                      alt={ta("kontak.photoArcLabel")}
                       fill
                       unoptimized
                       className="object-contain"
@@ -356,7 +358,7 @@ export default function KontakPage() {
                   </div>
                   <div className="flex items-center justify-between gap-2 p-2.5 border-t bg-card">
                     <span className="text-xs text-muted-foreground truncate">
-                      {cPhotoFile ? cPhotoFile.name : "Foto tersimpan"}
+                      {cPhotoFile ? cPhotoFile.name : ta("kontak.photoSaved")}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button
@@ -365,7 +367,7 @@ export default function KontakPage() {
                         size="sm"
                         onClick={() => photoInputRef.current?.click()}
                       >
-                        <Upload className="w-3.5 h-3.5 mr-1" /> Ganti Foto
+                        <Upload className="w-3.5 h-3.5 mr-1" /> {ta("kontak.changePhotoBtn")}
                       </Button>
                       <Button
                         type="button"
@@ -374,7 +376,7 @@ export default function KontakPage() {
                         className="text-destructive"
                         onClick={handleRemovePhoto}
                       >
-                        <X className="w-3.5 h-3.5 mr-1" /> Hapus
+                        <X className="w-3.5 h-3.5 mr-1" /> {ta("kontak.removePhotoBtn")}
                       </Button>
                     </div>
                   </div>
@@ -389,9 +391,9 @@ export default function KontakPage() {
                     <Camera className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium">Upload Foto Pelanggan + ARC</p>
+                    <p className="text-sm font-medium">{ta("kontak.uploadPhotoTitle")}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Foto pelanggan memegang kartu ARC / Paspor untuk verifikasi (JPG/PNG/WebP, maks. 10MB)
+                      {ta("kontak.uploadPhotoHint")}
                     </p>
                   </div>
                 </button>
@@ -401,7 +403,7 @@ export default function KontakPage() {
             <div className="flex justify-end pt-2">
               <Button onClick={saveCustomer} disabled={isSavingCust}>
                 {isSavingCust && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-                Simpan
+                {ta("common.save")}
               </Button>
             </div>
           </div>
@@ -412,7 +414,7 @@ export default function KontakPage() {
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              Foto Verifikasi ARC — {zoomCustomer?.name}
+              {ta("kontak.zoomArcTitle", { name: zoomCustomer?.name || "-" })}
             </DialogTitle>
           </DialogHeader>
           {zoomCustomer?.photo_url && (
@@ -427,8 +429,8 @@ export default function KontakPage() {
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>No. ARC / Paspor: <strong className="font-mono text-foreground">{zoomCustomer.id_number || "-"}</strong></span>
-                <span>HP / WA: <strong className="text-foreground">{zoomCustomer.phone || zoomCustomer.whatsapp || "-"}</strong></span>
+                <span>{ta("kontak.zoomIdPrefix")} <strong className="font-mono text-foreground">{zoomCustomer.id_number || "-"}</strong></span>
+                <span>{ta("kontak.zoomPhonePrefix")} <strong className="text-foreground">{zoomCustomer.phone || zoomCustomer.whatsapp || "-"}</strong></span>
               </div>
             </div>
           )}
@@ -437,15 +439,15 @@ export default function KontakPage() {
 
       <Dialog open={supOpen} onOpenChange={setSupOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{supEdit ? "Edit Supplier" : "Tambah Supplier"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{supEdit ? ta("kontak.editSupplierTitle") : ta("kontak.createSupplierTitle")}</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2">
-            <div className="space-y-1"><Label>Nama Supplier</Label><Input value={sName} onChange={(e) => setSName(e.target.value)} /></div>
-            <div className="space-y-1"><Label>Kontak</Label><Input value={sPhone} onChange={(e) => setSPhone(e.target.value)} /></div>
-            <div className="space-y-1"><Label>Alamat</Label><Input value={sAddress} onChange={(e) => setSAddress(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("kontak.colSupplierName")}</Label><Input value={sName} onChange={(e) => setSName(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("kontak.colContact")}</Label><Input value={sPhone} onChange={(e) => setSPhone(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{ta("kontak.colAddress")}</Label><Input value={sAddress} onChange={(e) => setSAddress(e.target.value)} /></div>
             <div className="flex justify-end">
               <Button onClick={saveSupplier} disabled={isSavingSup}>
                 {isSavingSup && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-                Simpan
+                {ta("common.save")}
               </Button>
             </div>
           </div>

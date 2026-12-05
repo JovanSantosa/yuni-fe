@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { fetchApi, swrFetcher } from "@/lib/api";
 import { Brand, Category, DeviceSeries, Product } from "@/types/api";
 import { useActionLock } from "@/hooks/useActionLock";
+import { useAdminI18n } from "@/hooks/useAdminI18n";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,7 @@ export function QuickCreateProductDialog({
   defaultSerialized = true,
   suggestedName = "",
 }: QuickCreateProductDialogProps) {
+  const { ta } = useAdminI18n();
   const { data: catRes } = useSWR<{ data: Category[] }>("/admin/categories", swrFetcher);
   const { data: brandRes, mutate: mutateBrands } = useSWR<{ data: Brand[] }>("/admin/brands", swrFetcher);
   const { data: seriesRes, mutate: mutateSeries } = useSWR<{ data: DeviceSeries[] }>("/admin/device-series", swrFetcher);
@@ -98,11 +100,11 @@ export function QuickCreateProductDialog({
 
   const handleSave = async () => {
     if (!name.trim()) {
-      toast.error("Nama produk wajib diisi.");
+      toast.error(ta("sharedComponents.quickProdErrName"));
       return;
     }
     if (!categoryId) {
-      toast.error("Pilih kategori produk.");
+      toast.error(ta("sharedComponents.quickProdErrCategory"));
       return;
     }
 
@@ -159,12 +161,12 @@ export function QuickCreateProductDialog({
             body: formData,
           });
 
-          toast.success(`Produk "${res.data.name}" ditambahkan ke etalase!`);
+          toast.success(ta("sharedComponents.quickProdCreatedToast", { name: res.data.name }));
           onCreated(res.data);
           onOpenChange(false);
         } catch (e: unknown) {
-          toast.error("Gagal menambah produk", {
-            description: e instanceof Error ? e.message : "Terjadi kesalahan",
+          toast.error(ta("sharedComponents.quickProdFailedToast"), {
+            description: e instanceof Error ? e.message : ta("errorBoundary.fallbackMsg"),
           });
         }
       },
@@ -178,27 +180,27 @@ export function QuickCreateProductDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Plus className="w-5 h-5 text-[var(--red)]" />
-            Buat Produk Katalog Baru
+            {ta("sharedComponents.quickProdTitle")}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 pt-2 text-sm">
           <div className="space-y-1">
-            <Label className="text-xs">Nama Model / Produk di Website</Label>
+            <Label className="text-xs">{ta("sharedComponents.quickProdNameLabel")}</Label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={isSerialized ? "cth: iPhone 15 Pro Max" : "cth: Charger Anker 20W USB-C"}
+              placeholder={isSerialized ? ta("sharedComponents.quickProdNameSerializedPh") : ta("sharedComponents.quickProdNameNonSerializedPh")}
             />
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Kategori</Label>
+              <Label className="text-xs">{ta("sharedComponents.quickProdCategoryLabel")}</Label>
               <SearchableSelect
                 value={categoryId ? String(categoryId) : ""}
-                placeholder="-- Pilih Kategori --"
-                searchPlaceholder="Cari kategori..."
+                placeholder={ta("sharedComponents.quickProdCategoryPh")}
+                searchPlaceholder={ta("sharedComponents.quickProdCategorySearch")}
                 onValueChange={(val) => {
                   const nextId = Number(val);
                   setCategoryId(nextId);
@@ -208,35 +210,35 @@ export function QuickCreateProductDialog({
                 options={categories.map((c) => ({
                   value: String(c.id),
                   label: c.name,
-                  badge: !c.is_active ? "Nonaktif" : undefined,
+                  badge: !c.is_active ? ta("common.inactive") : undefined,
                 }))}
               />
             </div>
 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label className="text-xs">Brand</Label>
+                <Label className="text-xs">{ta("sharedComponents.quickProdBrandLabel")}</Label>
                 <button
                   type="button"
                   onClick={() => setAddingBrand((v) => !v)}
                   className="text-[11px] text-[var(--red)] hover:underline cursor-pointer"
                 >
-                  {addingBrand ? "Pilih dari daftar" : "+ Brand Baru"}
+                  {addingBrand ? ta("sharedComponents.quickProdBrandSelectFromList") : ta("sharedComponents.quickProdBrandAddBtn")}
                 </button>
               </div>
               {addingBrand ? (
-                <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="cth: Google / ASUS" className="h-9 text-sm" />
+                <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder={ta("sharedComponents.quickProdBrandNewPh")} className="h-9 text-sm" />
               ) : (
                 <SearchableSelect
                   value={brandId}
-                  placeholder="Tanpa Brand"
-                  searchPlaceholder="Cari brand..."
+                  placeholder={ta("sharedComponents.quickProdBrandNone")}
+                  searchPlaceholder={ta("sharedComponents.quickProdBrandSearch")}
                   onValueChange={(val) => {
                     setBrandId(val);
                     setSeriesId("none");
                   }}
                   options={[
-                    { value: "none", label: "Tanpa Brand" },
+                    { value: "none", label: ta("sharedComponents.quickProdBrandNone") },
                     ...brands.map((b) => ({ value: String(b.id), label: b.name })),
                   ]}
                 />
@@ -245,27 +247,27 @@ export function QuickCreateProductDialog({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label className="text-xs">Seri Device</Label>
+                <Label className="text-xs">{ta("sharedComponents.quickProdSeriesLabel")}</Label>
                 {(brandId !== "none" || addingBrand) && (
                   <button
                     type="button"
                     onClick={() => setAddingSeries((v) => !v)}
                     className="text-[11px] text-[var(--red)] hover:underline cursor-pointer"
                   >
-                    {addingSeries ? "Pilih dari daftar" : "+ Seri Baru"}
+                    {addingSeries ? ta("sharedComponents.quickProdBrandSelectFromList") : ta("sharedComponents.quickProdSeriesAddBtn")}
                   </button>
                 )}
               </div>
               {addingSeries ? (
-                <Input value={newSeriesName} onChange={(e) => setNewSeriesName(e.target.value)} placeholder="cth: iPhone 15 Series" className="h-9 text-sm" />
+                <Input value={newSeriesName} onChange={(e) => setNewSeriesName(e.target.value)} placeholder={ta("sharedComponents.quickProdSeriesNewPh")} className="h-9 text-sm" />
               ) : (
                 <SearchableSelect
                   value={seriesId}
-                  placeholder="Tanpa Seri"
-                  searchPlaceholder="Cari seri device..."
+                  placeholder={ta("sharedComponents.quickProdSeriesNone")}
+                  searchPlaceholder={ta("sharedComponents.quickProdSeriesSearch")}
                   onValueChange={setSeriesId}
                   options={[
-                    { value: "none", label: "Tanpa Seri" },
+                    { value: "none", label: ta("sharedComponents.quickProdSeriesNone") },
                     ...filteredSeries.map((s) => ({
                       value: String(s.id),
                       label: s.name,
@@ -277,7 +279,9 @@ export function QuickCreateProductDialog({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">{isSerialized ? "Harga Jual Patokan (NT$, Opsional)" : "Harga Jual (NT$)"}</Label>
+              <Label className="text-xs">
+                {isSerialized ? ta("sharedComponents.quickProdPriceSerialized") : ta("sharedComponents.quickProdPriceNonSerialized")}
+              </Label>
               <Input type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
             </div>
           </div>
@@ -285,7 +289,7 @@ export function QuickCreateProductDialog({
           <div className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">
-                {isSerialized ? "Foto Cover Etalase / Katalog (Opsional, maks 5)" : "Foto Produk Aksesoris (Opsional, maks 5)"}
+                {isSerialized ? ta("sharedComponents.quickProdPhotosSerialized") : ta("sharedComponents.quickProdPhotosNonSerialized")}
               </Label>
               <Input
                 type="file"
@@ -296,57 +300,57 @@ export function QuickCreateProductDialog({
               />
               {isSerialized && (
                 <p className="text-[11px] text-muted-foreground">
-                  Ditampilkan sebagai foto utama di halaman /katalog (jika kosong, otomatis memakai foto unit pertama).
+                  {ta("sharedComponents.quickProdPhotosHint")}
                 </p>
               )}
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Deskripsi (Opsional)</Label>
-              <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Info produk di halaman katalog..." />
+              <Label className="text-xs">{ta("sharedComponents.quickProdDescLabel")}</Label>
+              <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={ta("sharedComponents.quickProdDescPh")} />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-6 pt-1">
             <label className="flex items-center gap-2 cursor-pointer text-xs">
               <Switch checked={isSerialized} onCheckedChange={setIsSerialized} />
-              <span>Wajib IMEI (Per Unit)</span>
+              <span>{ta("sharedComponents.quickProdSerializedSwitch")}</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer text-xs">
               <Switch checked={isActive} onCheckedChange={setIsActive} />
-              <span>Tampil di Katalog</span>
+              <span>{ta("sharedComponents.quickProdActiveSwitch")}</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer text-xs">
               <Switch checked={isFeatured} onCheckedChange={setIsFeatured} />
-              <span>Unggulan</span>
+              <span>{ta("sharedComponents.quickProdFeaturedSwitch")}</span>
             </label>
           </div>
 
           {!isSerialized ? (
             <div className="space-y-1 p-3 rounded-lg border bg-muted/30">
-              <Label className="text-xs">Kondisi Barang Non-IMEI</Label>
+              <Label className="text-xs">{ta("sharedComponents.quickProdConditionNonSerialized")}</Label>
               <SearchableSelect
                 value={condition}
                 searchable={false}
                 onValueChange={(val) => setCondition(val as "new" | "used")}
                 options={[
-                  { value: "new", label: "Baru" },
-                  { value: "used", label: "Bekas" },
+                  { value: "new", label: ta("common.newCond") },
+                  { value: "used", label: ta("common.usedCond") },
                 ]}
               />
             </div>
           ) : (
             <p className="text-xs text-muted-foreground bg-muted/30 px-3 py-2 rounded-lg border">
-              Foto fisik, Kondisi (Baru/Bekas), Storage, Warna, Battery Health &amp; Harga diisi <strong>per unit fisik</strong> pada daftar barang masuk setelah ini (atau lewat menu Etalase -&gt; Unit IMEI).
+              {ta("sharedComponents.quickProdSerializedHint")}
             </p>
           )}
 
           <div className="flex justify-end gap-2 pt-2 border-t">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Batal
+              {ta("common.cancel")}
             </Button>
             <Button type="button" onClick={handleSave} disabled={saving}>
               {saving && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-              Simpan & Pakai Produk
+              {ta("sharedComponents.quickProdSaveBtn")}
             </Button>
           </div>
         </div>
